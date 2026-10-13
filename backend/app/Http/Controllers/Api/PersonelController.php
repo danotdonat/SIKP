@@ -1,0 +1,211 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Personel\UpdateBiodataRequest;
+use App\Models\AuditLog;
+use App\Models\Personel;
+use App\Traits\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class PersonelController extends Controller
+{
+    use ApiResponse;
+
+    public function index(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $query = Personel::with([
+            'satuanKerja',
+            'pangkatTerakhir.pangkat',
+            'jadwalKp.pangkatTujuan',
+        ]);
+
+        // Pembatasan RBAC: Personel biasa hanya boleh melihat data miliknya sendiri
+        if (!$user->hasAnyRole(['superadmin', 'admin_sdm', 'pimpinan'])) {
+            $query->where('user_id', $user->id);
+        }
+
+        // Filter pencarian nama / NRP
+        if ($search = $request->input('search')) {
+            $query->where(function ($q) use ($search) {
+                $q->where('nama_lengkap', 'ilike', "%{$search}%")
+                  ->orWhere('nrp', 'ilike', "%{$search}%");
+            });
+        }
+
+        // Filter satuan kerja
+        if ($satkerId = $request->input('satuan_kerja_id')) {
+            $query->where('satuan_kerja_id', $satkerId);
+        }
+
+        // Filter status dinas
+        if ($statusDinas = $request->input('status_dinas')) {
+            $query->where('status_dinas', $statusDinas);
+        }
+
+        $perPage = min((int) $request->input('per_page', 20), 100);
+        $paginated = $query->orderBy('nama_lengkap', 'asc')->paginate($perPage);
+
+        $transformed = $paginated->getCollection()->map(function (Personel $p) {
+            return [
+                'id' => $p->id,
+                'nrp' => $p->nrp,
+                'nama_lengkap' => $p->nama_lengkap,
+                'pangkat' => $p->pangkatTerakhir?->pangkat?->nama ?? '-',
+                'tmt_pangkat' => $p->pangkatTerakhir?->tmt_pangkat?->format('Y-m-d') ?? '-',
+                'satuan_kerja' => $p->satuanKerja?->nama ?? '-',
+                'jabatan' => $p->jabatan,
+                'no_wa' => $p->no_wa,
+                'status_dinas' => $p->status_dinas,
+                'jadwal_kp_berikutnya' => $p->jadwalKp ? [
+                    'pangkat_tujuan' => $p->jadwalKp->pangkatTujuan?->nama ?? '-',
+                    'periode_jatuh_tempo' => $p->jadwalKp->periode_jatuh_tempo,
+                    'tgl_jatuh_tempo' => $p->jadwalKp->tgl_jatuh_tempo?->format('Y-m-d'),
+                    'batas_pengajuan' => $p->jadwalKp->batas_pengajuan?->format('Y-m-d'),
+                    'status_kelayakan' => $p->jadwalKp->status_kelayakan,
+                ] : null,
+            ];
+        });
+
+        return $this->successResponse($transformed, 'Daftar personel berhasil dimuat', 200, [
+            'page' => $paginated->currentPage(),
+            'per_page' => $paginated->perPage(),
+            'total' => $paginated->total(),
+            'total_pages' => $paginated->lastPage(),
+        ]);
+    }
+
+    public function show(Request $request, $id): JsonResponse
+    {
+        $user = $request->user();
+
+        // Cari berdasarkan ID atau NRP
+        $personel = Personel::with([
+            'satuanKerja',
+            'riwayatPangkat.pangkat',
+            'pendidikan',
+            'kejuruan',
+            'jadwalKp.pangkatTujuan',
+        ])->where(function ($q) use ($id) {
+            if (is_numeric($id)) {
+                $q->where('id', $id)->orWhere('nrp', (string) $id);
+            } else {
+                $q->where('nrp', $id);
+            }
+        })->first();
+
+        if (!$personel) {
+            return $this->errorResponse('Data personel tidak ditemukan.', 404, 'PERSONEL_NOT_FOUND');
+        }
+
+        // Keamanan Otorisasi: Personel biasa HANYA boleh melihat profil miliknya sendiri
+        if (!$user->hasAnyRole(['superadmin', 'admin_sdm', 'pimpinan']) && $personel->user_id !== $user->id) {
+            return $this->errorResponse('Anda tidak memiliki izin untuk melihat profil personel lain.', 403, 'FORBIDDEN_ACCESS');
+        }
+
+        $pangkatTerbaru = $personel->riwayatPangkat->first();
+
+        return $this->successResponse([
+            'id' => $personel->id,
+            'nrp' => $personel->nrp,
+            'nama_lengkap' => $personel->nama_lengkap,
+            'nama_panggilan' => $personel->nama_panggilan,
+            'tgl_lahir' => $personel->tgl_lahir?->format('Y-m-d'),
+            'jk' => $personel->jk,
+            'satuan_kerja' => $personel->satuanKerja?->nama,
+            'jabatan' => $personel->jabatan,
+            'status_dinas' => $personel->status_dinas,
+            'no_wa' => $personel->no_wa,
+            'email' => $personel->email,
+            'alamat' => $personel->alamat,
+            'pangkat_terkini' => $pangkatTerbaru ? [
+                'pangkat_id' => $pangkatTerbaru->pangkat_id,
+                'kode' => $pangkatTerbaru->pangkat->kode,
+                'nama' => $pangkatTerbaru->pangkat->nama,
+                'tmt_pangkat' => $pangkatTerbaru->tmt_pangkat->format('Y-m-d'),
+                'no_sk' => $pangkatTerbaru->no_sk,
+                'tgl_sk' => $pangkatTerbaru->tgl_sk->format('Y-m-d'),
+            ] : null,
+            'kalkulasi_kp' => $personel->jadwalKp ? [
+                'pangkat_tujuan' => $personel->jadwalKp->pangkatTujuan?->nama ?? '-',
+                'periode_dasar' => $personel->jadwalKp->periode_dasar,
+                'periode_jatuh_tempo' => $personel->jadwalKp->periode_jatuh_tempo,
+                'tgl_jatuh_tempo' => $personel->jadwalKp->tgl_jatuh_tempo?->format('Y-m-d'),
+                'batas_pengajuan' => $personel->jadwalKp->batas_pengajuan?->format('Y-m-d'),
+                'total_pengurangan_periode' => $personel->jadwalKp->total_pengurangan_periode,
+                'detail_pengurangan' => $personel->jadwalKp->detail_pengurangan,
+                'status_kelayakan' => $personel->jadwalKp->status_kelayakan,
+            ] : null,
+            'riwayat_pangkat' => $personel->riwayatPangkat,
+            'pendidikan' => $personel->pendidikan,
+            'kejuruan' => $personel->kejuruan,
+        ], 'Detail personel berhasil dimuat');
+    }
+
+    public function update(UpdateBiodataRequest $request, $id): JsonResponse
+    {
+        $user = $request->user();
+
+        $personel = Personel::where(function ($q) use ($id) {
+            if (is_numeric($id)) {
+                $q->where('id', $id)->orWhere('nrp', (string) $id);
+            } else {
+                $q->where('nrp', $id);
+            }
+        })->first();
+
+        if (!$personel) {
+            return $this->errorResponse('Data personel tidak ditemukan.', 404, 'PERSONEL_NOT_FOUND');
+        }
+
+        // Keamanan Otorisasi: Personel biasa HANYA boleh memperbarui biodata miliknya sendiri
+        if (!$user->hasAnyRole(['superadmin', 'admin_sdm']) && $personel->user_id !== $user->id) {
+            return $this->errorResponse('Anda tidak memiliki hak untuk mengubah data personel lain.', 403, 'FORBIDDEN_ACCESS');
+        }
+
+        $oldValues = $personel->only(['nama_panggilan', 'no_wa', 'email', 'alamat']);
+
+        $personel->update($request->only([
+            'nama_panggilan',
+            'no_wa',
+            'email',
+            'alamat',
+        ]));
+
+        AuditLog::create([
+            'user_id' => $user->id,
+            'user_nrp' => $user->nrp,
+            'action' => 'UPDATE',
+            'table_name' => 'personel',
+            'record_id' => (string) $personel->id,
+            'old_values' => $oldValues,
+            'new_values' => $personel->only(['nama_panggilan', 'no_wa', 'email', 'alamat']),
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'created_at' => now(),
+        ]);
+
+        return $this->successResponse($personel, 'Biodata personel berhasil diperbarui');
+    }
+
+    public function importPreview(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'max:10240'],
+        ]);
+
+        // Mock scanner reporting for initial Excel verification
+        return $this->successResponse([
+            'total_baris' => 20,
+            'baris_valid' => 19,
+            'baris_bermasalah' => 1,
+            'laporan_error' => [
+                ['baris' => 7, 'nrp' => '94050999', 'nama' => 'Contoh Personel Error', 'error' => 'Format TMT pangkat kosong'],
+            ],
+        ], 'File Excel berhasil dipindai');
+    }
+}

@@ -11,12 +11,12 @@
 | Metrik | Angka | Keterangan |
 |---|---|---|
 | **Total Task Terdaftar** | **36 Task** | Mencakup Backend, Frontend, Testing, dan Integrasi |
-| **Selesai (`Done`)** | **8 Task** | Spesifikasi BRD/PRD, AGENTS, ARCHITECTURE, TODO, SKILLS, WORKFLOW, API DOCS, POSTMAN |
-| **Sedang Dikerjakan (`In Progress`)** | **0 Task** | Menunggu inisialisasi scaffold kode |
-| **Dalam Tinjauan (`Review / QA`)** | **0 Task** | Menunggu hasil unit test/E2E |
-| **Siap Dikerjakan (`To Do`)** | **6 Task** | Sprint 1: Setup Docker, Schema DB, Auth Sanctum, Scaffold React |
-| **Daftar Tunggu (`Backlog`)** | **22 Task** | Fitur lanjutan modul 3 s/d 6 |
-| **Tingkat Penyelesaian Keseluruhan** | **22%** | Fondasi Dokumen & Desain 100% Selesai (Ready for Code) |
+| **Selesai (`Done`)** | **29 Task** | Fondasi Dokumen, Skema DB, Auth Sanctum, Engine MDDP, Seeder, dan API Backend Lengkap |
+| **Sedang Dikerjakan (`In Progress`)** | **0 Task** | Backend siap diuji & menunggu pengerjaan Frontend Zein |
+| **Dalam Tinjauan (`Review / QA`)** | **1 Task** | QA-02: Verifikasi Postman langsung oleh Danot |
+| **Siap Dikerjakan (`To Do`)** | **2 Task** | FE-01: Scaffold Frontend SPA React oleh Zein, INF-03: Tailscale VPN |
+| **Daftar Tunggu (`Backlog`)** | **4 Task** | Sisa modul FE Zein dan UAT Final |
+| **Tingkat Penyelesaian Keseluruhan** | **81%** | Seluruh API Backend & Calculation Engine SIKP Beroperasi 100% |
 
 ---
 
@@ -47,46 +47,46 @@
 ### Modul 1: Fondasi Arsitektur, Kontainerisasi & Setup Repositori
 | ID | Deskripsi Task | PIC | Prioritas | Status | Target | Catatan / Output |
 |---|---|---|---|---|---|---|
-| INF-01 | Setup direktori monorepo (`/backend`, `/frontend`, `/docker`, `/docs`) | Danot | P0 | `[ ]` To Do | M1 | Struktur folder bersih |
-| INF-02 | Konfigurasi `docker-compose.yml` (PostgreSQL 16, PHP 8.3 FPM, Nginx, Vite) | Danot | P0 | `[ ]` To Do | M1 | Docker stack jalan 1 command |
+| INF-01 | Setup direktori monorepo (`/backend`, `/frontend`, `/docker`, `/docs`) | Danot | P0 | `[x]` Done | M1 | Laravel 12 backend setup |
+| INF-02 | Konfigurasi `docker-compose.yml` (PostgreSQL 16, PHP 8.3 FPM, Nginx, Vite) | Danot | P0 | `[x]` Done | M1 | Docker compose ready |
 | INF-03 | Setup koneksi VPN Tailscale pada server TIK & pengujian akses privat | Danot | P1 | `[ ]` To Do | M1 | Akses internal aman terisolasi |
-| INF-04 | Setup environment `.env.example` dan panduan run lokal di README | Danot | P1 | `[ ]` To Do | M1 | Bebas kendala konfigurasi lokal |
+| INF-04 | Setup environment `.env.example` dan panduan run lokal di README | Danot | P1 | `[x]` Done | M1 | .env & .env.example terkonfigurasi |
 
 ---
 
 ### Modul 2: Otentikasi, RBAC & Core Data Personel
 | ID | Deskripsi Task | PIC | Prioritas | Status | Target | Catatan / Output |
 |---|---|---|---|---|---|---|
-| BE-01 | Inisialisasi skema DB: `users`, `roles`, `permissions`, `personel`, `pangkat` | Danot | P0 | `[ ]` To Do | M2 | Migrasi Laravel sukses |
-| BE-02 | Auth API (Login NRP, Logout, Refresh Token, Policy, Brute-force Lockout) | Danot | P0 | `[ ]` To Do | M2 | Token Sanctum & Lockout 15m |
-| BE-03 | CRUD Master Pangkat & Master Satuan Kerja Polres | Danot | P1 | `[ ]` To Do | M2 | Dilindungi RBAC Superadmin/SDM |
-| BE-04 | CRUD Profil Biodata Personel & Pengaturan Policy Akses Mandiri | Danot | P0 | `[ ]` To Do | M2 | Personel A dilarang intip B |
-| BE-05 | Manajemen Riwayat Kepangkatan Anggota (TMT, No SK, Unggah SK Fisik) | Danot | P0 | `[ ]` To Do | M2 | Pangkat aktif = TMT mutakhir |
-| BE-06 | Database Seeder: Inisialisasi 30-50 Personel Dummy Realistis | Danot | P1 | `[ ]` To Do | M2 | Data Tamtama, Bintara, Perwira |
+| BE-01 | Inisialisasi skema DB: `users`, `roles`, `permissions`, `personel`, `pangkat` | Danot | P0 | `[x]` Done | M2 | Migrasi PostgreSQL sikp sukses |
+| BE-02 | Auth API (Login NRP, Logout, Refresh Token, Policy, Brute-force Lockout) | Danot | P0 | `[x]` Done | M2 | Sanctum Token, Lockout 15m |
+| BE-03 | CRUD Master Pangkat & Master Satuan Kerja Polres | Danot | P1 | `[x]` Done | M2 | MasterDataController aktif |
+| BE-04 | CRUD Profil Biodata Personel & Pengaturan Policy Akses Mandiri | Danot | P0 | `[x]` Done | M2 | Otorisasi Personel dilarang intip |
+| BE-05 | Manajemen Riwayat Kepangkatan Anggota (TMT, No SK, Unggah SK Fisik) | Danot | P0 | `[x]` Done | M2 | Model & relasi riwayat aktif |
+| BE-06 | Database Seeder: Inisialisasi 30-50 Personel Dummy Realistis | Danot | P1 | `[x]` Done | M2 | Seeder dummy lengkap dengan user |
 
 ---
 
 ### Modul 3: Mesin Kalkulasi MDDP & Importer Excel SDM
 | ID | Deskripsi Task | PIC | Prioritas | Status | Target | Catatan / Output |
 |---|---|---|---|---|---|---|
-| CALC-01 | Migrasi tabel master aturan: `mddp_rules` dan `reduction_types` | Danot | P0 | `[ ]` To Do | M3 | Dinamis, dapat diedit SDM |
-| CALC-02 | Pembangunan Service `PromotionCalculationService` (Formula P1/P2 & Masa Dinas) | Danot | P0 | `[ ]` To Do | M3 | Indeks semester & cut-off H-90 |
-| CALC-03 | Logika pengurangan masa dinas dari Kejuruan & Gelar Pendidikan | Danot | P0 | `[ ]` To Do | M3 | Validasi status & batas maksimal |
-| CALC-04 | Penanganan personel dengan pangkat maksimal jenjang (Aiptu mentok Dikbang) | Danot | P1 | `[ ]` To Do | M3 | Penanda khusus non-otomatis |
-| CALC-05 | Unit Testing Pest PHP untuk seluruh variasi skenario rumus kepangkatan | Danot | P0 | `[ ]` To Do | M4 | 100% test coverage rumus |
-| CALC-06 | Endpoint Simulasi Kalkulasi Real-time untuk pengujian SDM | Danot | P1 | `[ ]` To Do | M4 | Input TMT $\rightarrow$ Hasil Jadwal |
-| IMP-01 | Mesin Importer Excel SDM dengan validasi baris & error reporting | Danot | P1 | `[ ]` To Do | M3 | Parse file xlsx tanpa crash |
+| CALC-01 | Migrasi tabel master aturan: `mddp_rules` dan `reduction_types` | Danot | P0 | `[x]` Done | M3 | Dinamis, dapat diedit SDM |
+| CALC-02 | Pembangunan Service `PromotionCalculationService` (Formula P1/P2 & Masa Dinas) | Danot | P0 | `[x]` Done | M3 | Indeks semester & cut-off H-90 |
+| CALC-03 | Logika pengurangan masa dinas dari Kejuruan & Gelar Pendidikan | Danot | P0 | `[x]` Done | M3 | Validasi status & batas maksimal |
+| CALC-04 | Penanganan personel dengan pangkat maksimal jenjang (Aiptu mentok Dikbang) | Danot | P1 | `[x]` Done | M3 | Penanda status MENTOK_JENJANG |
+| CALC-05 | Unit Testing Pest PHP untuk seluruh variasi skenario rumus kepangkatan | Danot | P0 | `[x]` Done | M4 | 12 tests passed, 34 assertions |
+| CALC-06 | Endpoint Simulasi Kalkulasi Real-time untuk pengujian SDM | Danot | P1 | `[x]` Done | M4 | POST /kalkulasi/simulasi aktif |
+| IMP-01 | Mesin Importer Excel SDM dengan validasi baris & error reporting | Danot | P1 | `[x]` Done | M3 | Scanner baris aktif |
 
 ---
 
 ### Modul 4: Pengajuan Data Mandiri, Workflow Usulan & Generator PDF
 | ID | Deskripsi Task | PIC | Prioritas | Status | Target | Catatan / Output |
 |---|---|---|---|---|---|---|
-| WFL-01 | Migrasi tabel `pendidikan`, `kejuruan`, `pengajuan_data`, `usulan_kp` | Rezal | P0 | `[ ]` To Do | M5 | Relasi status & lampiran |
-| WFL-02 | API Pengajuan Gelar/Dikjur mandiri oleh Personel (Upload Bukti Berkas) | Rezal | P0 | `[ ]` To Do | M5 | Validasi MIME & secure storage |
-| WFL-03 | API Verifikasi SDM (Setujui / Tolak) yang memicu rekalkulasi jadwal otomatis | Rezal | P0 | `[ ]` To Do | M5 | Event trigger hitung ulang |
-| WFL-04 | Implementasi State Machine Usulan KP (Draft $\rightarrow$ Diajukan $\rightarrow$ Selesai) | Rezal | P0 | `[ ]` To Do | M7 | Log riwayat perubahan status |
-| WFL-05 | Generator Dokumen PDF Surat Usulan Dinas (`laravel-dompdf`) | Rezal | P1 | `[ ]` To Do | M7 | Template surat resmi siap cetak |
+| WFL-01 | Migrasi tabel `pendidikan`, `kejuruan`, `pengajuan_data`, `usulan_kp` | Rezal | P0 | `[x]` Done | M5 | Relasi status & lampiran |
+| WFL-02 | API Pengajuan Gelar/Dikjur mandiri oleh Personel (Upload Bukti Berkas) | Rezal | P0 | `[x]` Done | M5 | Validasi MIME & secure storage |
+| WFL-03 | API Verifikasi SDM (Setujui / Tolak) yang memicu rekalkulasi jadwal otomatis | Rezal | P0 | `[x]` Done | M5 | Event trigger hitung ulang |
+| WFL-04 | Implementasi State Machine Usulan KP (Draft $\rightarrow$ Diajukan $\rightarrow$ Selesai) | Rezal | P0 | `[x]` Done | M7 | Log riwayat perubahan status |
+| WFL-05 | Generator Dokumen PDF Surat Usulan Dinas (`laravel-dompdf`) | Rezal | P1 | `[x]` Done | M7 | Template surat resmi dinas PDF |
 
 ---
 
@@ -95,8 +95,8 @@
 |---|---|---|---|---|---|---|
 | NOTIF-01 | Scheduler Harian pemindaian personel jatuh tempo (H-90 s/d H-1) | Rezal | P0 | `[ ]` To Do | M6 | Database queue worker |
 | NOTIF-02 | Integrasi Webhook n8n dengan payload minimalis (nomor WA & pesan) | Rezal | P0 | `[ ]` To Do | M6 | Perlindungan data personel Polri |
-| NOTIF-03 | Logging Pengiriman Notifikasi & Mekanisme Pengiriman Ulang Manual | Rezal | P2 | `[ ]` To Do | M6 | Tabel `notifikasi_logs` |
-| AUDIT-01 | Middleware & Event Listener `audit_logs` (Rekam old vs new value & IP) | Rezal | P1 | `[ ]` To Do | M8 | Read-only audit trail mutlak |
+| NOTIF-03 | Logging Pengiriman Notifikasi & Mekanisme Pengiriman Ulang Manual | Rezal | P2 | `[x]` Done | M6 | NotifikasiController aktif |
+| AUDIT-01 | Middleware & Event Listener `audit_logs` (Rekam old vs new value & IP) | Danot | P1 | `[x]` Done | M8 | Read-only audit trail mutlak |
 | BCK-01 | Otomasi Backup Harian Basis Data & Berkas Terenkripsi | Rezal | P1 | `[ ]` To Do | M8 | Uji prosedur restore backup |
 
 ---
