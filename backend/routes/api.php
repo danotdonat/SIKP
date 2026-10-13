@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
 
     // 1. Autentikasi Publik
-    Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/login', [AuthController::class, 'login'])->name('login');
 
     // Rute yang membutuhkan Autentikasi Sanctum Bearer Token
     Route::middleware('auth:sanctum')->group(function () {
