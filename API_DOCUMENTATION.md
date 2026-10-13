@@ -1,0 +1,597 @@
+# Spesifikasi & Kontrak REST API v1 (API_DOCUMENTATION.md)
+
+> **Sistem Informasi Kenaikan Pangkat Personel (SIKP)**  
+> **Versi API**: `v1`  
+> **Status**: *Approved & Freeze untuk Pengerjaan Paralel (Backend & Frontend)*  
+> **Terakhir Diperbarui**: 13 Oktober 2026
+
+---
+
+## 1. Standar & Konvensi Global
+
+### 1.1 Base URL & Akses Jaringan
+* **Lingkungan Development Lokal**: `http://localhost:8000/api/v1`
+* **Lingkungan Staging / Produksi (Tailscale VPN)**: `https://sikp.polres.internal/api/v1`
+
+### 1.2 Header Permintaan (Request Headers)
+Semua panggilan API wajib menyertakan header standar berikut:
+```http
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer <sanctum_personal_access_token>
+X-Request-Id: <uuid-v4-opsional-untuk-audit-trace>
+```
+*(Catatan: Untuk endpoint unggah berkas, gunakan `Content-Type: multipart/form-data`)*.
+
+### 1.3 Amplop Format Respons (Response Envelopes)
+
+#### A. Respons Sukses Standar
+```json
+{
+  "success": true,
+  "message": "Operasi berhasil dilakukan",
+  "data": { ... },
+  "meta": {
+    "page": 1,
+    "per_page": 20,
+    "total": 142,
+    "total_pages": 8
+  }
+}
+```
+
+#### B. Respons Error Standar
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Data masukan tidak valid",
+    "details": {
+      "tmt_pangkat": [
+        "Kolom TMT pangkat wajib diisi.",
+        "Format tanggal harus YYYY-MM-DD."
+      ]
+    }
+  }
+}
+```
+
+### 1.4 Kode Status HTTP (HTTP Status Codes)
+* `200 OK` : Permintaan berhasil diproses.
+* `201 Created` : Entitas baru berhasil dibuat (misal: tambah personel, buat usulan).
+* `400 Bad Request` : Parameter atau format request keliru.
+* `401 Unauthorized` : Token tidak valid atau sesi login kedaluwarsa.
+* `403 Forbidden` : Pengguna tidak memiliki izin RBAC / mencoba mengakses data orang lain.
+* `404 Not Found` : Data tidak ditemukan.
+* `409 Conflict` : Terjadi benturan data (misal: kejuruan yang sama sudah pernah diajukan).
+* `422 Unprocessable Entity` : Gagal validasi data masukan form.
+* `429 Too Many Requests` : Melebihi batas rate limit (default: 60 request/menit).
+* `500 Internal Server Error` : Terjadi kesalahan server tak terduga.
+
+---
+
+## 2. Katalog Endpoint REST API v1
+
+---
+
+### MODUL 1: AUTENTIKASI & SESI (`/auth`)
+
+#### 1.1 Login Pengguna
+* **Endpoint**: `POST /auth/login`
+* **Akses**: Publik
+* **Deskripsi**: Autentikasi dengan NRP dan Password. Akun dikunci sementara (15 menit) jika 5x berturut-turut gagal login.
+* **Request Body**:
+  ```json
+  {
+    "nrp": "95010234",
+    "password": "PasswordAman123!"
+  }
+  ```
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "message": "Login berhasil",
+    "data": {
+      "token": "1|eXamPLeToKenSanctumRandomString987654321",
+      "token_type": "Bearer",
+      "expires_at": "2026-10-13T23:59:59Z",
+      "user": {
+        "id": "usr-01",
+        "nrp": "95010234",
+        "role": "personel",
+        "must_change_password": false,
+        "personel": {
+          "id": "per-01",
+          "nama_lengkap": "Budi Prasetyo",
+          "nama_panggilan": "Budi",
+          "pangkat_saat_ini": "Bripda",
+          "satuan_kerja": "Satuan Reserse Kriminal",
+          "jabatan": "Banit Tipidter"
+        }
+      }
+    }
+  }
+  ```
+
+#### 1.2 Profil Pengguna Aktif
+* **Endpoint**: `GET /auth/me`
+* **Akses**: Terautentikasi (Semua Peran)
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": {
+      "user_id": "usr-01",
+      "nrp": "95010234",
+      "role": "personel",
+      "permissions": ["view_own_profile", "create_submission"]
+    }
+  }
+  ```
+
+#### 1.3 Ubah Password Pengguna
+* **Endpoint**: `POST /auth/change-password`
+* **Akses**: Terautentikasi
+* **Request Body**:
+  ```json
+  {
+    "current_password": "PasswordLama123!",
+    "new_password": "PasswordBaruPalingAman2026#",
+    "new_password_confirmation": "PasswordBaruPalingAman2026#"
+  }
+  ```
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "message": "Password berhasil diperbarui"
+  }
+  ```
+
+#### 1.4 Logout
+* **Endpoint**: `POST /auth/logout`
+* **Akses**: Terautentikasi
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "message": "Sesi berhasil ditutup"
+  }
+  ```
+
+---
+
+### MODUL 2: MASTER DATA ATURAN & HIERARKI (`/master`)
+
+#### 2.1 Daftar Master Pangkat
+* **Endpoint**: `GET /master/pangkat`
+* **Akses**: Terautentikasi
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": [
+      { "id": 1, "kode": "BRIPDA", "nama": "Brigadir Polisi Dua", "golongan": "Bintara", "urutan": 7, "is_maks_jenjang": false },
+      { "id": 2, "kode": "BRIPTU", "nama": "Brigadir Polisi Satu", "golongan": "Bintara", "urutan": 8, "is_maks_jenjang": false },
+      { "id": 3, "kode": "BRIGPOL", "nama": "Brigadir Polisi", "golongan": "Bintara", "urutan": 9, "is_maks_jenjang": false },
+      { "id": 4, "kode": "BRIPKA", "nama": "Brigadir Polisi Kepala", "golongan": "Bintara", "urutan": 10, "is_maks_jenjang": false },
+      { "id": 5, "kode": "AIPDA", "nama": "Ajun Inspektur Polisi Dua", "golongan": "Bintara", "urutan": 11, "is_maks_jenjang": false },
+      { "id": 6, "kode": "AIPTU", "nama": "Ajun Inspektur Polisi Satu", "golongan": "Bintara", "urutan": 12, "is_maks_jenjang": true }
+    ]
+  }
+  ```
+
+#### 2.2 Daftar Master Aturan MDDP
+* **Endpoint**: `GET /master/mddp-rules`
+* **Akses**: Admin SDM & Superadmin TIK
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": 101,
+        "pangkat_asal": { "id": 1, "kode": "BRIPDA", "nama": "Brigadir Polisi Dua" },
+        "pangkat_tujuan": { "id": 2, "kode": "BRIPTU", "nama": "Brigadir Polisi Satu" },
+        "periode_min": 8,
+        "keterangan": "4 Tahun (8 Semester)",
+        "sumber_regulasi": "Perkap Nomor 3 Tahun 2016",
+        "is_active": true
+      }
+    ]
+  }
+  ```
+
+#### 2.3 Daftar Master Pengurangan Masa Tunggu
+* **Endpoint**: `GET /master/reduction-types`
+* **Akses**: Terautentikasi
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": [
+      { "id": 1, "nama": "Sertifikat Kejuruan (Dikjur)", "periode_dikurangi": 1, "stackable": true, "maks_per_pangkat": 1 },
+      { "id": 2, "nama": "Ijazah Sarjana (S1 Terakreditasi)", "periode_dikurangi": 1, "stackable": true, "maks_per_pangkat": 1 }
+    ]
+  }
+  ```
+
+---
+
+### MODUL 3: DATA POKOK & RIWAYAT PERSONEL (`/personel`)
+
+#### 3.1 Daftar Personel (Tabel SDM)
+* **Endpoint**: `GET /personel`
+* **Akses**: Admin SDM & Superadmin TIK
+* **Query Parameters**:
+  * `page` (integer, default: 1)
+  * `per_page` (integer, default: 20)
+  * `search` (string, filter nama atau NRP)
+  * `pangkat_id` (integer)
+  * `satuan_kerja` (string)
+  * `status_dinas` (string: `AKTIF`, `MUTASI`, `PENSIUN`)
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "per-01",
+        "nrp": "95010234",
+        "nama_lengkap": "Budi Prasetyo, S.H.",
+        "pangkat": "Bripda",
+        "tmt_pangkat": "2021-01-01",
+        "satuan_kerja": "Sat Reskrim",
+        "jabatan": "Banit Tipidter",
+        "no_wa": "081234567890",
+        "status_dinas": "AKTIF",
+        "jadwal_kp_berikutnya": {
+          "pangkat_tujuan": "Briptu",
+          "periode_jatuh_tempo": "2024-P2",
+          "tgl_jatuh_tempo": "2024-07-01",
+          "batas_pengajuan": "2024-04-01",
+          "status_usulan": "BELUM_MENGAJUKAN"
+        }
+      }
+    ],
+    "meta": { "page": 1, "per_page": 20, "total": 1, "total_pages": 1 }
+  }
+  ```
+
+#### 3.2 Detail Personel
+* **Endpoint**: `GET /personel/{id}`
+* **Akses**: Admin SDM, Superadmin TIK, atau Personel bersangkutan (ID miliknya sendiri)
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": {
+      "id": "per-01",
+      "nrp": "95010234",
+      "nama_lengkap": "Budi Prasetyo, S.H.",
+      "nama_panggilan": "Budi",
+      "tgl_lahir": "1995-01-15",
+      "jk": "L",
+      "satuan_kerja": "Sat Reskrim",
+      "jabatan": "Banit Tipidter",
+      "no_wa": "081234567890",
+      "email": "budi.prasetyo@polres.internal",
+      "alamat": "Asrama Polisi Blok B No 12",
+      "pangkat_terkini": {
+        "pangkat_id": 1,
+        "kode": "BRIPDA",
+        "nama": "Brigadir Polisi Dua",
+        "tmt_pangkat": "2021-01-01",
+        "no_sk": "KEP/12/I/2021",
+        "tgl_sk": "2021-01-02"
+      },
+      "kalkulasi_kp": {
+        "pangkat_tujuan": "Briptu",
+        "periode_jatuh_tempo": "2024-P2",
+        "tgl_jatuh_tempo": "2024-07-01",
+        "batas_pengajuan": "2024-04-01",
+        "total_pengurangan_periode": 1,
+        "detail_pengurangan": ["Sertifikat Dikjur Reskrim Dasar (-1 Periode)"],
+        "status_kelayakan": "SIAP_DIUSULKAN"
+      }
+    }
+  }
+  ```
+
+#### 3.3 Update Biodata Umum Personel
+* **Endpoint**: `PUT /personel/{id}`
+* **Akses**: Personel (data sendiri) atau Admin SDM
+* **Catatan**: Field resmi seperti NRP, Nama Lengkap, dan Tanggal Lahir hanya bisa diubah Admin SDM.
+* **Request Body**:
+  ```json
+  {
+    "nama_panggilan": "Budi",
+    "no_wa": "081299998888",
+    "alamat": "Jl. Bhayangkara No. 45, RT 02/RW 03",
+    "email": "budi.baru@polres.internal"
+  }
+  ```
+
+#### 3.4 Unggah Berkas Excel Impor Awal SDM
+* **Endpoint**: `POST /personel/import-excel/preview`
+* **Akses**: Admin SDM & Superadmin TIK
+* **Format Body**: `multipart/form-data`
+  * `file`: (binary, `.xlsx` / `.csv`, max: 10MB)
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "message": "File berhasil dipindai",
+    "data": {
+      "total_baris": 150,
+      "baris_valid": 147,
+      "baris_bermasalah": 3,
+      "laporan_error": [
+        { "baris": 14, "nrp": "92010888", "nama": "Ahmad Subagio", "error": "Kolom TMT Pangkat kosong" },
+        { "baris": 89, "nrp": "94050111", "nama": "Dedi Kurniawan", "error": "Kode pangkat 'BRIPD' tidak dikenali di master data" }
+      ]
+    }
+  }
+  ```
+
+---
+
+### MODUL 4: MESIN KALKULASI & SIMULASI MDDP (`/kalkulasi`)
+
+#### 4.1 Simulasi Kalkulasi Real-Time (Tanpa Menyimpan)
+* **Endpoint**: `POST /kalkulasi/simulasi`
+* **Akses**: Admin SDM & Superadmin TIK
+* **Request Body**:
+  ```json
+  {
+    "pangkat_asal_id": 1,
+    "tmt_pangkat": "2021-01-01",
+    "jumlah_dikjur": 1,
+    "memiliki_gelar_s1": true
+  }
+  ```
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": {
+      "pangkat_tujuan": "Briptu",
+      "mddp_standar_periode": 8,
+      "mddp_standar_tahun": 4.0,
+      "pengurangan_dikjur": 1,
+      "pengurangan_ijazah": 1,
+      "total_pengurangan": 2,
+      "mddp_bersih_periode": 6,
+      "periode_dasar": "2021-P1",
+      "periode_jatuh_tempo": "2024-P1",
+      "tanggal_jatuh_tempo": "2024-01-01",
+      "batas_pengajuan_berkas": "2023-10-01"
+    }
+  }
+  ```
+
+#### 4.2 Daftar Jatuh Tempo Periode Depan (Dashboard SDM)
+* **Endpoint**: `GET /kalkulasi/jadwal`
+* **Akses**: Admin SDM & Pimpinan
+* **Query Parameters**:
+  * `periode`: (string, contoh: `2025-P1` atau `2025-P2`)
+  * `status_usulan`: (`SEMUA`, `SUDAH_MENGAJUKAN`, `BELUM_MENGAJUKAN`)
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "personel_id": "per-01",
+        "nrp": "95010234",
+        "nama": "Budi Prasetyo",
+        "pangkat_saat_ini": "Bripda",
+        "pangkat_tujuan": "Briptu",
+        "tgl_jatuh_tempo": "2025-01-01",
+        "batas_pengajuan": "2024-10-01",
+        "sisa_hari_pengajuan": 18,
+        "status_usulan": "BELUM_MENGAJUKAN"
+      }
+    ]
+  }
+  ```
+
+---
+
+### MODUL 5: PENGAJUAN DATA MANDIRI (IJAZAH / DIKJUR) (`/pengajuan-data`)
+
+#### 5.1 Personel Mengajukan Ijazah / Dikjur Baru
+* **Endpoint**: `POST /pengajuan-data`
+* **Akses**: Personel
+* **Format Body**: `multipart/form-data`
+  * `jenis`: `KEJURUAN` atau `GELAR_PENDIDIKAN`
+  * `nama`: "Dikjur Reskrim Tindak Pidana Korupsi"
+  * `penyelenggara_institusi`: "Lemdiklat Polri"
+  * `tanggal_lulus`: "2023-08-15"
+  * `lampiran_file`: (binary file, PDF/JPG/PNG, max 5MB)
+* **Respons Sukses (201 Created)**:
+  ```json
+  {
+    "success": true,
+    "message": "Pengajuan data berhasil dikirim dan menunggu verifikasi SDM",
+    "data": {
+      "pengajuan_id": "req-99",
+      "status": "DIAJUKAN",
+      "created_at": "2026-10-13T10:00:00Z"
+    }
+  }
+  ```
+
+#### 5.2 SDM Memverifikasi Pengajuan Data
+* **Endpoint**: `POST /pengajuan-data/{id}/review`
+* **Akses**: Admin SDM
+* **Request Body**:
+  ```json
+  {
+    "action": "APPROVE", 
+    "catatan": "Sertifikat terverifikasi valid di database Lemdiklat"
+  }
+  // Atau jika tolak:
+  // { "action": "REJECT", "catatan": "Bukti ijazah buram dan tidak terbaca" }
+  ```
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "message": "Pengajuan berhasil disetujui. Jadwal jatuh tempo personel telah dihitung ulang otomatis.",
+    "data": {
+      "pengajuan_id": "req-99",
+      "status": "DISETUJUI",
+      "jadwal_baru": {
+        "periode_jatuh_tempo": "2024-P2",
+        "tgl_jatuh_tempo": "2024-07-01"
+      }
+    }
+  }
+  ```
+
+---
+
+### MODUL 6: WORKFLOW USULAN KENAIKAN PANGKAT (`/usulan-kp`)
+
+#### 6.1 Personel Membuat Usulan Kenaikan Pangkat
+* **Endpoint**: `POST /usulan-kp`
+* **Akses**: Personel yang memenuhi kualifikasi jendela waktu
+* **Request Body**:
+  ```json
+  {
+    "catatan_pemohon": "Mengusulkan kenaikan pangkat periode 1 Juli 2025"
+  }
+  ```
+* **Respons Sukses (201 Created)**:
+  ```json
+  {
+    "success": true,
+    "message": "Draft usulan berhasil dibuat",
+    "data": {
+      "usulan_id": "usul-88",
+      "status": "DRAFT",
+      "pangkat_tujuan": "Briptu",
+      "daftar_dokumen_wajib": [
+        { "id": "doc-sk-terakhir", "nama": "SK Pangkat Terakhir", "terunggah": true },
+        { "id": "doc-smk", "nama": "Lembar Penilaian Kinerja (SMK)", "terunggah": false },
+        { "id": "doc-skhp", "nama": "Surat Keterangan Hasil Penelitian Propam", "terunggah": false }
+      ]
+    }
+  }
+  ```
+
+#### 6.2 Unggah Dokumen Persyaratan Usulan
+* **Endpoint**: `POST /usulan-kp/{id}/dokumen`
+* **Akses**: Personel pemilik usulan
+* **Format Body**: `multipart/form-data`
+  * `jenis_dokumen_id`: "doc-smk"
+  * `file`: (binary, PDF, max 5MB)
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "message": "Dokumen berhasil diunggah"
+  }
+  ```
+
+#### 6.3 SDM Mengubah Status Usulan Kenaikan Pangkat
+* **Endpoint**: `PATCH /usulan-kp/{id}/status`
+* **Akses**: Admin SDM
+* **Request Body**:
+  ```json
+  {
+    "status": "DITERUSKAN",
+    "nomor_surat_usulan": "B/142/VI/HUM.1.1/2025/Bag SDM",
+    "catatan": "Berkas lengkap dan diteruskan ke Biro SDM Polda"
+  }
+  ```
+* **Pilihan Status**:
+  * `DIPERIKSA_SDM`
+  * `PERLU_PERBAIKAN` (wajib isi catatan)
+  * `DITERUSKAN` (wajib isi nomor surat usulan)
+  * `SELESAI` (SK terbit, memicu pengisian pangkat baru)
+  * `DITOLAK`
+
+#### 6.4 Cetak Surat Usulan Dinas PDF
+* **Endpoint**: `GET /usulan-kp/{id}/pdf`
+* **Akses**: Admin SDM & Personel pemilik usulan
+* **Respons**: Stream file PDF (`application/pdf`, attachment: `Surat_Usulan_KP_95010234.pdf`)
+
+---
+
+### MODUL 7: NOTIFIKASI & LOG DISPATCH (`/notifikasi`)
+
+#### 7.1 Daftar Notifikasi Saya (In-App)
+* **Endpoint**: `GET /notifikasi/saya`
+* **Akses**: Terautentikasi
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "notif-01",
+        "pesan": "Jatuh tempo usulan kenaikan pangkat Anda tersisa 30 hari lagi (Batas: 01 April 2024). Segera lengkapi berkas Anda.",
+        "is_read": false,
+        "created_at": "2024-03-01T08:00:00Z"
+      }
+    ]
+  }
+  ```
+
+#### 7.2 Log Notifikasi WhatsApp SDM
+* **Endpoint**: `GET /notifikasi/logs`
+* **Akses**: Admin SDM & Superadmin TIK
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "log-77",
+        "personel_nama": "Budi Prasetyo",
+        "no_wa": "081234567890",
+        "pesan_terkirim": "Halo Rekan Budi, ada pengingat administrasi kepangkatan di SIKP. Silakan login.",
+        "status_kirim": "TERKIRIM",
+        "sent_at": "2024-03-01T08:01:23Z",
+        "error_reason": null
+      }
+    ]
+  }
+  ```
+
+---
+
+### MODUL 8: AUDIT TRAIL LOGS (`/audit-logs`)
+
+#### 8.1 Rekam Jejak Forensik Mutasi Data
+* **Endpoint**: `GET /audit-logs`
+* **Akses**: Superadmin TIK saja
+* **Query Parameters**:
+  * `user_id` (string)
+  * `table_name` (string)
+  * `action` (`CREATE`, `UPDATE`, `DELETE`)
+  * `tgl_mulai` & `tgl_selesai` (YYYY-MM-DD)
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": 1052,
+        "user_nrp": "sdm_operator1",
+        "action": "UPDATE",
+        "table_name": "pengajuan_data",
+        "record_id": "req-99",
+        "old_values": { "status": "DIAJUKAN" },
+        "new_values": { "status": "DISETUJUI", "decided_by": "sdm_operator1" },
+        "ip_address": "100.64.0.15",
+        "created_at": "2026-10-13T10:15:32Z"
+      }
+    ],
+    "meta": { "page": 1, "per_page": 20, "total": 1 }
+  }
+  ```
