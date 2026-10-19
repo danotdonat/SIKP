@@ -206,4 +206,54 @@ class UsulanWorkflowTest extends TestCase
         $response->assertStatus(200);
         $this->assertEquals('application/pdf', $response->headers->get('content-type'));
     }
+
+    public function test_personel_dilarang_menyetujui_pengajuan_kejuruan_sendiri(): void
+    {
+        $userBudi = User::where('nrp', '95010234')->first();
+        $kejuruan = Kejuruan::create([
+            'personel_id' => $userBudi->personel->id,
+            'nama_kejuruan' => 'Dikjur Mandiri Test',
+            'penyelenggara' => 'Lemdiklat',
+            'tanggal_lulus' => '2023-01-01',
+            'status' => 'DIAJUKAN',
+        ]);
+
+        $response = $this->actingAs($userBudi, 'sanctum')
+            ->postJson("/api/v1/pengajuan-data/{$kejuruan->id}/review", [
+                'action' => 'APPROVE',
+                'catatan' => 'Mencoba approve sendiri',
+            ]);
+
+        $response->assertStatus(403)
+            ->assertJson([
+                'success' => false,
+                'error' => [
+                    'code' => 'FORBIDDEN_ACTION',
+                ],
+            ]);
+    }
+
+    public function test_personel_dilarang_mengubah_status_usulan_ke_selesai(): void
+    {
+        $userBudi = User::where('nrp', '95010234')->first();
+        $usulan = UsulanKp::firstOrCreate(
+            ['personel_id' => $userBudi->personel->id],
+            ['status' => 'DRAFT']
+        );
+
+        $response = $this->actingAs($userBudi, 'sanctum')
+            ->patchJson("/api/v1/usulan-kp/{$usulan->id}/status", [
+                'status' => 'SELESAI',
+                'nomor_surat_usulan' => 'KEP/ILLEGAL/2026',
+            ]);
+
+        $response->assertStatus(403)
+            ->assertJson([
+                'success' => false,
+                'error' => [
+                    'code' => 'FORBIDDEN_ACTION',
+                ],
+            ]);
+    }
 }
+

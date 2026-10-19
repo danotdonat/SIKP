@@ -317,7 +317,7 @@
                 { "key": "nama", "value": "Dikjur Reskrim Tindak Pidana Korupsi", "type": "text" },
                 { "key": "penyelenggara_institusi", "value": "Lemdiklat Polri", "type": "text" },
                 { "key": "tanggal_lulus", "value": "2023-08-15", "type": "text" },
-                { "key": "lampiran_file", "type": "file", "src": "" }
+                { "key": "lampiran_file", "type": "file", "src": "", "disabled": true, "description": "Opsional: Pilih file dokumen .pdf/.jpg/.png nyata sebelum mencentang field ini" }
               ]
             },
             "url": {
@@ -396,7 +396,9 @@
                 {
                   "key": "file",
                   "type": "file",
-                  "src": []
+                  "src": [],
+                  "disabled": true,
+                  "description": "Pilih berkas fisik .pdf/.jpg/.png nyata sebelum mencentang field ini"
                 }
               ]
             },

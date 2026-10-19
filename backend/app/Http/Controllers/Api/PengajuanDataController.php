@@ -48,7 +48,7 @@ class PengajuanDataController extends Controller
         } else {
             $record = Pendidikan::create([
                 'personel_id' => $personel->id,
-                'jenjang' => 'S1',
+                'jenjang' => $request->jenjang ?? 'S1',
                 'gelar' => $request->nama,
                 'institusi' => $request->penyelenggara_institusi,
                 'tahun_lulus' => (int) substr($request->tanggal_lulus, 0, 4),
@@ -80,6 +80,11 @@ class PengajuanDataController extends Controller
     public function review(ReviewDataRequest $request, $id): JsonResponse
     {
         $user = $request->user();
+
+        // Kebijakan otorisasi: Hanya Admin SDM atau Superadmin yang berwenang meninjau pengajuan
+        if (!$user->hasAnyRole(['superadmin', 'admin_sdm'])) {
+            return $this->errorResponse('Hanya staf Bagian SDM yang berwenang meninjau pengajuan data.', 403, 'FORBIDDEN_ACTION');
+        }
 
         // Cari di kejuruan atau pendidikan
         $kejuruan = Kejuruan::find($id);

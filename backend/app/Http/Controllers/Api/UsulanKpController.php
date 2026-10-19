@@ -267,6 +267,19 @@ class UsulanKpController extends Controller
         $oldStatus = $usulan->status;
         $newStatus = $request->status;
 
+        // Otorisasi transisi status:
+        // Personel hanya boleh mengajukan berkas miliknya sendiri (DRAFT -> DIAJUKAN)
+        // SDM / Superadmin berwenang memvalidasi dan memproses tahapan berikutnya
+        if (!$user->hasAnyRole(['superadmin', 'admin_sdm'])) {
+            if ($usulan->personel_id !== $user->personel?->id) {
+                return $this->errorResponse('Anda tidak berhak memperbarui status usulan ini.', 403, 'FORBIDDEN_ACCESS');
+            }
+
+            if (!in_array($newStatus, ['DIAJUKAN', 'DRAFT'])) {
+                return $this->errorResponse('Personel hanya berhak mengajukan draf usulan (status: DIAJUKAN).', 403, 'FORBIDDEN_ACTION');
+            }
+        }
+
         // Validasi transisi status
         if ($newStatus === 'PERLU_PERBAIKAN' && empty($request->catatan)) {
             return $this->errorResponse('Catatan revisi perbaikan wajib diisi oleh Admin SDM.', 422, 'VALIDATION_ERROR');
@@ -353,8 +366,9 @@ class UsulanKpController extends Controller
     /**
      * Mencetak Surat Usulan Dinas Kenaikan Pangkat dalam format PDF resmi.
      */
-    public function generatePdf($id): Response
+    public function generatePdf($id): Response|JsonResponse
     {
+        $user = request()->user();
         $usulan = UsulanKp::with([
             'personel.satuanKerja',
             'personel.pangkatTerakhir.pangkat',
@@ -371,7 +385,18 @@ class UsulanKpController extends Controller
             ])->first();
         }
 
-        $personel = $usulan?->personel ?? Personel::with('satuanKerja', 'pangkatTerakhir.pangkat', 'jadwalKp.pangkatTujuan')->first();
+        if (!$usulan) {
+            return $this->errorResponse('Usulan kenaikan pangkat tidak ditemukan.', 404, 'USULAN_NOT_FOUND');
+        }
+
+        // Kebijakan otorisasi: Personel dilarang mencetak/mengunduh surat usulan personel lain
+        if ($user && !$user->hasAnyRole(['superadmin', 'admin_sdm', 'pimpinan'])) {
+            if ($usulan->personel_id !== $user->personel?->id) {
+                return $this->errorResponse('Anda tidak memiliki hak akses untuk mengunduh dokumen usulan ini.', 403, 'FORBIDDEN_ACCESS');
+            }
+        }
+
+        $personel = $usulan->personel ?? Personel::with('satuanKerja', 'pangkatTerakhir.pangkat', 'jadwalKp.pangkatTujuan')->first();
         $pangkatSekarang = $personel?->pangkatTerakhir?->pangkat?->nama ?? 'Bripda';
         $tmtSekarang = $personel?->pangkatTerakhir?->tmt_pangkat ? Carbon::parse($personel->pangkatTerakhir->tmt_pangkat)->translatedFormat('d F Y') : '01 Januari 2021';
         $pangkatUsulan = $usulan?->jadwalKp?->pangkatTujuan?->nama ?? 'Briptu';

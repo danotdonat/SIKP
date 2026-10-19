@@ -40,6 +40,13 @@ class NotifikasiController extends Controller
 
     public function logs(Request $request): JsonResponse
     {
+        $user = $request->user();
+
+        // Otorisasi: Hanya Admin SDM dan Superadmin yang berhak melihat log WhatsApp kepangkatan
+        if (!$user->hasAnyRole(['superadmin', 'admin_sdm'])) {
+            return $this->errorResponse('Hanya staf Bagian SDM yang berwenang melihat log notifikasi WhatsApp.', 403, 'FORBIDDEN_ACCESS');
+        }
+
         $logs = NotifikasiLog::with('personel')
             ->where('saluran', 'WHATSAPP')
             ->orderBy('created_at', 'desc')
