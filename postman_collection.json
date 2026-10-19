@@ -363,7 +363,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"catatan_pemohon\": \"Mengajukan usulan kenaikan pangkat reguler periode 1 Juli 2025\"\n}"
+              "raw": "{\n  \"catatan_pemohon\": \"Mengajukan usulan kenaikan pangkat reguler periode 2026-P1\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/usulan-kp",
@@ -373,7 +373,77 @@
           }
         },
         {
-          "name": "6.2 SDM Update Status Usulan",
+          "name": "6.2 Unggah Dokumen Persyaratan Usulan",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "jenis_dokumen_kode",
+                  "value": "doc-smk",
+                  "type": "text"
+                },
+                {
+                  "key": "nama_dokumen",
+                  "value": "Lembar Penilaian Kinerja (SMK)",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/usulan-kp/1/dokumen",
+              "host": ["{{baseUrl}}"],
+              "path": ["usulan-kp", "1", "dokumen"]
+            }
+          }
+        },
+        {
+          "name": "6.3 Daftar Usulan Kenaikan Pangkat",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usulan-kp?page=1&per_page=15",
+              "host": ["{{baseUrl}}"],
+              "path": ["usulan-kp"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "per_page", "value": "15" },
+                { "key": "status", "value": "DIAJUKAN", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.4 Detail Usulan Kenaikan Pangkat",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usulan-kp/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["usulan-kp", "1"]
+            }
+          }
+        },
+        {
+          "name": "6.5 SDM Update Status Usulan",
           "request": {
             "method": "PATCH",
             "header": [
@@ -383,26 +453,26 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"DITERUSKAN\",\n  \"nomor_surat_usulan\": \"B/142/VI/HUM.1.1/2025/Bag SDM\",\n  \"catatan\": \"Berkas lengkap, diteruskan ke Biro SDM Polda\"\n}"
+              "raw": "{\n  \"status\": \"DITERUSKAN\",\n  \"nomor_surat_usulan\": \"B/142/VI/HUM.1.1/2026/Bag SDM\",\n  \"catatan\": \"Berkas lengkap dan diteruskan ke Biro SDM Polda Jatim\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/usulan-kp/usul-88/status",
+              "raw": "{{baseUrl}}/usulan-kp/1/status",
               "host": ["{{baseUrl}}"],
-              "path": ["usulan-kp", "usul-88", "status"]
+              "path": ["usulan-kp", "1", "status"]
             }
           }
         },
         {
-          "name": "6.3 Unduh Surat Usulan Dinas PDF",
+          "name": "6.6 Unduh Surat Usulan Dinas PDF",
           "request": {
             "method": "GET",
             "header": [
               { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/usulan-kp/usul-88/pdf",
+              "raw": "{{baseUrl}}/usulan-kp/1/pdf",
               "host": ["{{baseUrl}}"],
-              "path": ["usulan-kp", "usul-88", "pdf"]
+              "path": ["usulan-kp", "1", "pdf"]
             }
           }
         }

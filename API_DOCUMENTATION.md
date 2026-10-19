@@ -3,7 +3,7 @@
 > **Sistem Informasi Kenaikan Pangkat Personel (SIKP)**  
 > **Versi API**: `v1`  
 > **Status**: *Approved & Freeze untuk Pengerjaan Paralel (Backend & Frontend)*  
-> **Terakhir Diperbarui**: 13 Oktober 2026
+> **Terakhir Diperbarui**: 19 Oktober 2026
 
 ---
 
@@ -456,13 +456,110 @@ X-Request-Id: <uuid-v4-opsional-untuk-audit-trace>
 
 ### MODUL 6: WORKFLOW USULAN KENAIKAN PANGKAT (`/usulan-kp`)
 
-#### 6.1 Personel Membuat Usulan Kenaikan Pangkat
+#### 6.1 Daftar Usulan Kenaikan Pangkat
+* **Endpoint**: `GET /usulan-kp`
+* **Akses**: Terautentikasi (Personel melihat usulan miliknya; Admin SDM & Pimpinan dapat melihat seluruh usulan)
+* **Query Parameters** (Khusus Admin SDM / Pimpinan):
+  * `page` (integer, default: 1)
+  * `per_page` (integer, default: 15)
+  * `status` (string: `DRAFT`, `DIAJUKAN`, `DIPERIKSA_SDM`, `PERLU_PERBAIKAN`, `DITERUSKAN`, `SELESAI`, `DITOLAK`)
+  * `search` (string: filter nama atau NRP personel)
+  * `satuan_kerja_id` (integer)
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "message": "Daftar usulan kenaikan pangkat berhasil dimuat",
+    "data": [
+      {
+        "id": 1,
+        "personel_id": 1,
+        "jadwal_id": 1,
+        "status": "DIAJUKAN",
+        "nomor_surat_usulan": null,
+        "catatan_pemohon": "Mengajukan usulan kenaikan pangkat periode 2026-P1",
+        "catatan_sdm": null,
+        "personel": {
+          "id": 1,
+          "nrp": "95010234",
+          "nama_lengkap": "Bripda Budi Prasetyo, S.H.",
+          "satuan_kerja": { "id": 1, "nama": "Satuan Reserse Kriminal" }
+        },
+        "jadwal_kp": {
+          "id": 1,
+          "periode_jatuh_tempo": "2026-P1",
+          "pangkat_tujuan": { "id": 2, "nama": "Brigadir Polisi Satu" }
+        },
+        "dokumen": [
+          {
+            "id": 1,
+            "jenis_dokumen_kode": "doc-smk",
+            "nama_dokumen": "Lembar Penilaian Kinerja (SMK)",
+            "original_filename": "smk_penilaian.pdf",
+            "is_verified": false
+          }
+        ],
+        "created_at": "2026-10-19T03:00:00Z"
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "per_page": 15,
+      "total": 1,
+      "last_page": 1
+    }
+  }
+  ```
+
+#### 6.2 Detail Usulan Kenaikan Pangkat
+* **Endpoint**: `GET /usulan-kp/{id}`
+* **Akses**: Terautentikasi (Personel pemilik usulan atau Admin SDM/Pimpinan)
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "message": "Detail usulan kenaikan pangkat berhasil dimuat",
+    "data": {
+      "id": 1,
+      "personel_id": 1,
+      "status": "DIAJUKAN",
+      "nomor_surat_usulan": null,
+      "catatan_pemohon": "Usulan reguler semester 1",
+      "catatan_sdm": null,
+      "personel": {
+        "id": 1,
+        "nrp": "95010234",
+        "nama_lengkap": "Bripda Budi Prasetyo, S.H."
+      },
+      "dokumen": [
+        {
+          "id": 1,
+          "jenis_dokumen_kode": "doc-smk",
+          "nama_dokumen": "Lembar Penilaian Kinerja (SMK)",
+          "file_path": "lampiran_usulan/smk.pdf",
+          "is_verified": false
+        }
+      ],
+      "status_logs": [
+        {
+          "id": 1,
+          "status_sebelumnya": "DRAFT",
+          "status_baru": "DIAJUKAN",
+          "catatan": "Pengajuan berkas usulan oleh personel",
+          "created_at": "2026-10-19T03:15:00Z"
+        }
+      ]
+    }
+  }
+  ```
+
+#### 6.3 Personel Membuat Usulan Kenaikan Pangkat
 * **Endpoint**: `POST /usulan-kp`
 * **Akses**: Personel yang memenuhi kualifikasi jendela waktu
 * **Request Body**:
   ```json
   {
-    "catatan_pemohon": "Mengusulkan kenaikan pangkat periode 1 Juli 2025"
+    "catatan_pemohon": "Mengusulkan kenaikan pangkat periode 1 Juli 2026"
   }
   ```
 * **Respons Sukses (201 Created)**:
@@ -471,40 +568,48 @@ X-Request-Id: <uuid-v4-opsional-untuk-audit-trace>
     "success": true,
     "message": "Draft usulan berhasil dibuat",
     "data": {
-      "usulan_id": "usul-88",
+      "usulan_id": 1,
       "status": "DRAFT",
       "pangkat_tujuan": "Briptu",
       "daftar_dokumen_wajib": [
-        { "id": "doc-sk-terakhir", "nama": "SK Pangkat Terakhir", "terunggah": true },
-        { "id": "doc-smk", "nama": "Lembar Penilaian Kinerja (SMK)", "terunggah": false },
-        { "id": "doc-skhp", "nama": "Surat Keterangan Hasil Penelitian Propam", "terunggah": false }
+        { "kode": "doc-sk-terakhir", "nama": "Salinan SK Pangkat Terakhir", "terunggah": false },
+        { "kode": "doc-smk", "nama": "Lembar Penilaian Kinerja (SMK) Periode Berjalan", "terunggah": false },
+        { "kode": "doc-skhp", "nama": "Surat Keterangan Hasil Penelitian (SKHP) Propam", "terunggah": false }
       ]
     }
   }
   ```
 
-#### 6.2 Unggah Dokumen Persyaratan Usulan
+#### 6.4 Unggah Dokumen Persyaratan Usulan
 * **Endpoint**: `POST /usulan-kp/{id}/dokumen`
-* **Akses**: Personel pemilik usulan
+* **Akses**: Personel pemilik usulan atau Admin SDM
 * **Format Body**: `multipart/form-data`
-  * `jenis_dokumen_id`: "doc-smk"
-  * `file`: (binary, PDF, max 5MB)
+  * `jenis_dokumen_kode`: "doc-smk" (atau "doc-skhp", "doc-sk-terakhir")
+  * `nama_dokumen`: "Lembar Penilaian Kinerja (SMK)" (opsional)
+  * `file`: (binary, PDF/JPG/PNG, max 5MB)
 * **Respons Sukses (200 OK)**:
   ```json
   {
     "success": true,
-    "message": "Dokumen berhasil diunggah"
+    "message": "Dokumen persyaratan berhasil diunggah",
+    "data": {
+      "dokumen_id": 1,
+      "jenis_dokumen_kode": "doc-smk",
+      "nama_dokumen": "Lembar Penilaian Kinerja (SMK)",
+      "original_filename": "smk_penilaian.pdf",
+      "file_path": "lampiran_usulan/hash_random.pdf"
+    }
   }
   ```
 
-#### 6.3 SDM Mengubah Status Usulan Kenaikan Pangkat
+#### 6.5 SDM Mengubah Status Usulan Kenaikan Pangkat
 * **Endpoint**: `PATCH /usulan-kp/{id}/status`
 * **Akses**: Admin SDM
 * **Request Body**:
   ```json
   {
     "status": "DITERUSKAN",
-    "nomor_surat_usulan": "B/142/VI/HUM.1.1/2025/Bag SDM",
+    "nomor_surat_usulan": "B/142/VI/HUM.1.1/2026/Bag SDM",
     "catatan": "Berkas lengkap dan diteruskan ke Biro SDM Polda"
   }
   ```
@@ -512,13 +617,14 @@ X-Request-Id: <uuid-v4-opsional-untuk-audit-trace>
   * `DIPERIKSA_SDM`
   * `PERLU_PERBAIKAN` (wajib isi catatan)
   * `DITERUSKAN` (wajib isi nomor surat usulan)
-  * `SELESAI` (SK terbit, memicu pengisian pangkat baru)
-  * `DITOLAK`
+  * `SELESAI` (SK terbit, otomatis memicu One-Time Reduction & penambahan riwayat pangkat baru)
+  * `DITOLAK` (wajib isi catatan)
 
-#### 6.4 Cetak Surat Usulan Dinas PDF
+#### 6.6 Cetak Surat Usulan Dinas PDF
 * **Endpoint**: `GET /usulan-kp/{id}/pdf`
 * **Akses**: Admin SDM & Personel pemilik usulan
 * **Respons**: Stream file PDF (`application/pdf`, attachment: `Surat_Usulan_KP_95010234.pdf`)
+* **Format**: Dokumen resmi dinas standar A4 ber-kop Kepolisian Resor Malang (Bagian SDM).
 
 ---
 
