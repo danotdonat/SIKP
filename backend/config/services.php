@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'n8n' => [
+        'webhook_url' => env('N8N_WA_WEBHOOK_URL', 'http://n8n:5678/webhook/sikp-whatsapp-reminder'),
+        'token' => env('N8N_WA_WEBHOOK_TOKEN'),
+    ],
+
 ];

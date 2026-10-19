@@ -11,12 +11,12 @@
 | Metrik | Angka | Keterangan |
 |---|---|---|
 | **Total Task Terdaftar** | **36 Task** | Mencakup Backend, Frontend, Testing, dan Integrasi |
-| **Selesai (`Done`)** | **29 Task** | Fondasi Dokumen, Skema DB, Auth Sanctum, Engine MDDP, Seeder, dan API Backend Lengkap |
-| **Sedang Dikerjakan (`In Progress`)** | **0 Task** | Backend siap diuji & menunggu pengerjaan Frontend Zein |
-| **Dalam Tinjauan (`Review / QA`)** | **1 Task** | QA-02: Verifikasi Postman langsung oleh Danot |
-| **Siap Dikerjakan (`To Do`)** | **2 Task** | FE-01: Scaffold Frontend SPA React oleh Zein, INF-03: Tailscale VPN |
-| **Daftar Tunggu (`Backlog`)** | **4 Task** | Sisa modul FE Zein dan UAT Final |
-| **Tingkat Penyelesaian Keseluruhan** | **81%** | Seluruh API Backend & Calculation Engine SIKP Beroperasi 100% |
+| **Selesai (`Done`)** | **32 Task** | Fondasi Dokumen, Skema DB, Auth Sanctum, Engine MDDP, Workflow Usulan, Scheduler Notifikasi n8n, Backup Service, dan Seluruh API Backend |
+| **Sedang Dikerjakan (`In Progress`)** | **0 Task** | Backend siap 100% & menunggu pengerjaan Frontend Zein |
+| **Dalam Tinjauan (`Review / QA`)** | **1 Task** | QA-02: Verifikasi Postman langsung oleh Danot & Rezal |
+| **Siap Dikerjakan (`To Do`)** | **1 Task** | FE-01: Scaffold Frontend SPA React oleh Zein |
+| **Daftar Tunggu (`Backlog`)** | **2 Task** | Sisa modul FE Zein dan UAT Final |
+| **Tingkat Penyelesaian Keseluruhan** | **89%** | Seluruh Modul Backend Core & Workflow/Integrasi SIKP Selesai 100% |
 
 ---
 
@@ -93,11 +93,11 @@
 ### Modul 5: Notifikasi n8n (WhatsApp), Audit Trail & Backup Otomatis
 | ID | Deskripsi Task | PIC | Prioritas | Status | Target | Catatan / Output |
 |---|---|---|---|---|---|---|
-| NOTIF-01 | Scheduler Harian pemindaian personel jatuh tempo (H-90 s/d H-1) | Rezal | P0 | `[ ]` To Do | M6 | Database queue worker |
-| NOTIF-02 | Integrasi Webhook n8n dengan payload minimalis (nomor WA & pesan) | Rezal | P0 | `[ ]` To Do | M6 | Perlindungan data personel Polri |
-| NOTIF-03 | Logging Pengiriman Notifikasi & Mekanisme Pengiriman Ulang Manual | Rezal | P2 | `[x]` Done | M6 | NotifikasiController aktif |
+| NOTIF-01 | Scheduler Harian pemindaian personel jatuh tempo (H-90 s/d H-1) | Rezal | P0 | `[x]` Done | M6 | Artisan command sikp:scan-reminders & schedule harian |
+| NOTIF-02 | Integrasi Webhook n8n dengan payload minimalis (nomor WA & pesan) | Rezal | P0 | `[x]` Done | M6 | Job SendPromotionReminderJob via database queue |
+| NOTIF-03 | Logging Pengiriman Notifikasi & Mekanisme Pengiriman Ulang Manual | Rezal | P2 | `[x]` Done | M6 | NotifikasiController & logging notifikasi_logs aktif |
 | AUDIT-01 | Middleware & Event Listener `audit_logs` (Rekam old vs new value & IP) | Danot | P1 | `[x]` Done | M8 | Read-only audit trail mutlak |
-| BCK-01 | Otomasi Backup Harian Basis Data & Berkas Terenkripsi | Rezal | P1 | `[ ]` To Do | M8 | Uji prosedur restore backup |
+| BCK-01 | Otomasi Backup Harian Basis Data & Berkas Terenkripsi | Rezal | P1 | `[x]` Done | M8 | Artisan command sikp:backup & rotasi 7 hari aktif |
 
 ---
 

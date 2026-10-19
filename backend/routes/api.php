@@ -50,7 +50,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/pengajuan-data/{id}/review', [PengajuanDataController::class, 'review']);
 
         // 6. Usulan Kenaikan Pangkat & Cetak PDF Dinas
+        Route::get('/usulan-kp', [UsulanKpController::class, 'index']);
+        Route::get('/usulan-kp/{id}', [UsulanKpController::class, 'show']);
         Route::post('/usulan-kp', [UsulanKpController::class, 'store']);
+        Route::post('/usulan-kp/{id}/dokumen', [UsulanKpController::class, 'uploadDokumen']);
         Route::patch('/usulan-kp/{id}/status', [UsulanKpController::class, 'updateStatus']);
         Route::get('/usulan-kp/{id}/pdf', [UsulanKpController::class, 'generatePdf']);
 

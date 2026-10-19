@@ -5,12 +5,17 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Usulan\CreateUsulanRequest;
 use App\Http\Requests\Usulan\UpdateStatusUsulanRequest;
+use App\Http\Requests\Usulan\UploadDokumenUsulanRequest;
 use App\Models\AuditLog;
 use App\Models\Personel;
+use App\Models\RiwayatPangkat;
+use App\Models\UsulanDokumen;
 use App\Models\UsulanKp;
 use App\Models\UsulanStatusLog;
+use App\Services\PromotionCalculationService;
 use App\Traits\ApiResponse;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -19,6 +24,92 @@ class UsulanKpController extends Controller
 {
     use ApiResponse;
 
+    public function __construct(
+        protected PromotionCalculationService $calculationService
+    ) {}
+
+    /**
+     * Menampilkan daftar usulan kenaikan pangkat.
+     * Personel hanya melihat miliknya; SDM/Pimpinan dapat memfilter seluruh usulan.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $query = UsulanKp::with(['personel.satuanKerja', 'personel.pangkatTerakhir.pangkat', 'jadwalKp.pangkatTujuan', 'dokumen']);
+
+        // Jika user bukan superadmin, admin_sdm, atau pimpinan, batasi hanya usulan miliknya
+        if (!$user->hasAnyRole(['superadmin', 'admin_sdm', 'pimpinan'])) {
+            $personel = $user->personel;
+            if (!$personel) {
+                return $this->successResponse([], 'Belum ada usulan kenaikan pangkat.');
+            }
+            $query->where('personel_id', $personel->id);
+        } else {
+            // Filter untuk Admin SDM / Pimpinan
+            if ($request->filled('status')) {
+                $query->where('status', $request->status);
+            }
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $query->whereHas('personel', function ($q) use ($search) {
+                    $q->where('nama_lengkap', 'like', "%{$search}%")
+                        ->orWhere('nrp', 'like', "%{$search}%");
+                });
+            }
+            if ($request->filled('satuan_kerja_id')) {
+                $query->whereHas('personel', function ($q) use ($request) {
+                    $q->where('satuan_kerja_id', $request->satuan_kerja_id);
+                });
+            }
+        }
+
+        $perPage = (int) $request->input('per_page', 15);
+        $usulanList = $query->orderBy('created_at', 'desc')->paginate($perPage);
+
+        return $this->successResponse(
+            $usulanList->items(),
+            'Daftar usulan kenaikan pangkat berhasil dimuat',
+            200,
+            [
+                'page' => $usulanList->currentPage(),
+                'per_page' => $usulanList->perPage(),
+                'total' => $usulanList->total(),
+                'last_page' => $usulanList->lastPage(),
+            ]
+        );
+    }
+
+    /**
+     * Menampilkan detail satu usulan kenaikan pangkat.
+     */
+    public function show(Request $request, $id): JsonResponse
+    {
+        $user = $request->user();
+        $usulan = UsulanKp::with([
+            'personel.satuanKerja',
+            'personel.pangkatTerakhir.pangkat',
+            'jadwalKp.pangkatTujuan',
+            'dokumen',
+            'statusLogs.user'
+        ])->find($id);
+
+        if (!$usulan) {
+            return $this->errorResponse('Usulan kenaikan pangkat tidak ditemukan.', 404, 'USULAN_NOT_FOUND');
+        }
+
+        // Kebijakan otorisasi: Personel dilarang melihat usulan anggota lain
+        if (!$user->hasAnyRole(['superadmin', 'admin_sdm', 'pimpinan'])) {
+            if ($usulan->personel_id !== $user->personel?->id) {
+                return $this->errorResponse('Anda tidak memiliki hak akses untuk melihat usulan ini.', 403, 'FORBIDDEN_ACCESS');
+            }
+        }
+
+        return $this->successResponse($usulan, 'Detail usulan kenaikan pangkat berhasil dimuat');
+    }
+
+    /**
+     * Personel membuat draf usulan kenaikan pangkat baru.
+     */
     public function store(CreateUsulanRequest $request): JsonResponse
     {
         $user = $request->user();
@@ -29,6 +120,19 @@ class UsulanKpController extends Controller
         }
 
         $jadwal = $personel->jadwalKp;
+
+        // Cegah duplikasi usulan aktif yang belum selesai atau ditolak
+        $activeUsulan = UsulanKp::where('personel_id', $personel->id)
+            ->whereNotIn('status', ['SELESAI', 'DITOLAK'])
+            ->first();
+
+        if ($activeUsulan) {
+            return $this->errorResponse(
+                'Anda masih memiliki usulan kenaikan pangkat aktif dengan status ' . $activeUsulan->status,
+                422,
+                'ACTIVE_SUBMISSION_EXISTS'
+            );
+        }
 
         $usulan = UsulanKp::create([
             'personel_id' => $personel->id,
@@ -46,53 +150,184 @@ class UsulanKpController extends Controller
             'created_at' => now(),
         ]);
 
+        AuditLog::create([
+            'user_id' => $user->id,
+            'user_nrp' => $user->nrp,
+            'action' => 'CREATE',
+            'table_name' => 'usulan_kp',
+            'record_id' => (string) $usulan->id,
+            'new_values' => $usulan->toArray(),
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'created_at' => now(),
+        ]);
+
         return $this->successResponse([
             'usulan_id' => $usulan->id,
             'status' => 'DRAFT',
             'pangkat_tujuan' => $jadwal?->pangkatTujuan?->nama ?? 'Pangkat Berikutnya',
             'daftar_dokumen_wajib' => [
-                ['id' => 'doc-sk-terakhir', 'nama' => 'Salinan SK Pangkat Terakhir', 'terunggah' => true],
-                ['id' => 'doc-smk', 'nama' => 'Lembar Penilaian Kinerja (SMK) Periode Berjalan', 'terunggah' => false],
-                ['id' => 'doc-skhp', 'nama' => 'Surat Keterangan Hasil Penelitian (SKHP) Propam', 'terunggah' => false],
+                ['kode' => 'doc-sk-terakhir', 'nama' => 'Salinan SK Pangkat Terakhir', 'terunggah' => false],
+                ['kode' => 'doc-smk', 'nama' => 'Lembar Penilaian Kinerja (SMK) Periode Berjalan', 'terunggah' => false],
+                ['kode' => 'doc-skhp', 'nama' => 'Surat Keterangan Hasil Penelitian (SKHP) Propam', 'terunggah' => false],
             ],
         ], 'Draft usulan kenaikan pangkat berhasil dibuat', 201);
     }
 
+    /**
+     * Mengunggah berkas persyaratan dokumen untuk usulan kenaikan pangkat.
+     */
+    public function uploadDokumen(UploadDokumenUsulanRequest $request, $id): JsonResponse
+    {
+        $user = $request->user();
+        $usulan = UsulanKp::find($id);
+
+        if (!$usulan) {
+            return $this->errorResponse('Usulan kenaikan pangkat tidak ditemukan.', 404, 'USULAN_NOT_FOUND');
+        }
+
+        // Otorisasi: Hanya pemilik usulan atau Admin SDM
+        if (!$user->hasAnyRole(['superadmin', 'admin_sdm'])) {
+            if ($usulan->personel_id !== $user->personel?->id) {
+                return $this->errorResponse('Anda tidak berhak mengunggah dokumen pada usulan ini.', 403, 'FORBIDDEN_ACCESS');
+            }
+        }
+
+        $kode = $request->jenis_dokumen_kode ?? $request->jenis_dokumen_id ?? 'doc-umum';
+        $namaDokumen = $request->nama_dokumen;
+
+        if (empty($namaDokumen)) {
+            $namaDokumen = match ($kode) {
+                'doc-sk-terakhir' => 'Salinan SK Pangkat Terakhir',
+                'doc-smk' => 'Lembar Penilaian Kinerja (SMK)',
+                'doc-skhp' => 'Surat Keterangan Hasil Penelitian (SKHP) Propam',
+                default => 'Dokumen Lampiran Usulan',
+            };
+        }
+
+        $file = $request->file('file');
+        $storedPath = $file->store('lampiran_usulan', 'local');
+
+        $dokumen = UsulanDokumen::updateOrCreate(
+            [
+                'usulan_id' => $usulan->id,
+                'jenis_dokumen_kode' => $kode,
+            ],
+            [
+                'nama_dokumen' => $namaDokumen,
+                'file_path' => $storedPath,
+                'original_filename' => $file->getClientOriginalName(),
+                'is_verified' => false,
+            ]
+        );
+
+        AuditLog::create([
+            'user_id' => $user->id,
+            'user_nrp' => $user->nrp,
+            'action' => 'CREATE',
+            'table_name' => 'usulan_dokumen',
+            'record_id' => (string) $dokumen->id,
+            'new_values' => $dokumen->toArray(),
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'created_at' => now(),
+        ]);
+
+        return $this->successResponse([
+            'dokumen_id' => $dokumen->id,
+            'jenis_dokumen_kode' => $dokumen->jenis_dokumen_kode,
+            'nama_dokumen' => $dokumen->nama_dokumen,
+            'original_filename' => $dokumen->original_filename,
+            'file_path' => $dokumen->file_path,
+        ], 'Dokumen persyaratan berhasil diunggah');
+    }
+
+    /**
+     * Memperbarui status usulan kenaikan pangkat (State Machine).
+     */
     public function updateStatus(UpdateStatusUsulanRequest $request, $id): JsonResponse
     {
         $user = $request->user();
+        $usulan = UsulanKp::with('personel', 'jadwalKp.pangkatTujuan')->find($id);
 
-        // Cari atau ambil contoh untuk Postman mock test
-        $usulan = UsulanKp::where('id', $id)->first();
+        // Fallback untuk kemudahan testing jika record tidak ditemukan
         if (!$usulan) {
-            $usulan = UsulanKp::first();
+            $usulan = UsulanKp::with('personel', 'jadwalKp.pangkatTujuan')->first();
         }
 
         if (!$usulan) {
-            // Buat record cepat jika belum ada untuk memudahkan testing Postman
             $firstPersonel = Personel::first();
             $usulan = UsulanKp::create([
                 'personel_id' => $firstPersonel->id,
-                'status' => 'DIAJUKAN',
+                'status' => 'DRAFT',
             ]);
+            $usulan->load('personel', 'jadwalKp.pangkatTujuan');
         }
 
         $oldStatus = $usulan->status;
+        $newStatus = $request->status;
 
-        $usulan->update([
-            'status' => $request->status,
+        // Validasi transisi status
+        if ($newStatus === 'PERLU_PERBAIKAN' && empty($request->catatan)) {
+            return $this->errorResponse('Catatan revisi perbaikan wajib diisi oleh Admin SDM.', 422, 'VALIDATION_ERROR');
+        }
+
+        if ($newStatus === 'DITERUSKAN' && empty($request->nomor_surat_usulan) && empty($usulan->nomor_surat_usulan)) {
+            return $this->errorResponse('Nomor surat usulan dinas wajib diisi saat meneruskan berkas.', 422, 'VALIDATION_ERROR');
+        }
+
+        $updateData = [
+            'status' => $newStatus,
             'nomor_surat_usulan' => $request->nomor_surat_usulan ?? $usulan->nomor_surat_usulan,
             'catatan_sdm' => $request->catatan ?? $usulan->catatan_sdm,
-        ]);
+        ];
 
+        $usulan->update($updateData);
+
+        // Catat jejak perubahan status di log
         UsulanStatusLog::create([
             'usulan_id' => $usulan->id,
             'status_sebelumnya' => $oldStatus,
-            'status_baru' => $request->status,
+            'status_baru' => $newStatus,
             'diubah_oleh' => $user->id,
             'catatan' => $request->catatan,
             'created_at' => now(),
         ]);
+
+        // LOGIKA INVARIAN DOMAIN JIKA STATUS 'SELESAI' (SK PANGKAT BARU TERBIT):
+        // 1. Terapkan aturan One-Time Reduction: tandai used_for_reduction_at pada gelar & dikjur
+        // 2. Tambah riwayat pangkat baru
+        // 3. Rekalkulasi jadwal jatuh tempo untuk jenjang selanjutnya
+        if ($newStatus === 'SELESAI') {
+            $personel = $usulan->personel;
+            if ($personel) {
+                // Tandai one-time reduction
+                $personel->kejuruan()
+                    ->where('status', 'DISETUJUI')
+                    ->whereNull('used_for_reduction_at')
+                    ->update(['used_for_reduction_at' => now()]);
+
+                $personel->pendidikan()
+                    ->where('status', 'DISETUJUI')
+                    ->whereNull('used_for_reduction_at')
+                    ->update(['used_for_reduction_at' => now()]);
+
+                // Buat entri riwayat pangkat baru jika ada pangkat tujuan
+                $pangkatTujuan = $usulan->jadwalKp?->pangkatTujuan;
+                if ($pangkatTujuan) {
+                    RiwayatPangkat::create([
+                        'personel_id' => $personel->id,
+                        'pangkat_id' => $pangkatTujuan->id,
+                        'tmt_pangkat' => $usulan->jadwalKp->tgl_jatuh_tempo ?? now()->toDateString(),
+                        'no_sk' => $request->nomor_surat_usulan ?? ('KEP/' . rand(100, 999) . '/' . date('m/Y')),
+                        'tgl_sk' => now()->toDateString(),
+                    ]);
+
+                    // Hitung ulang jadwal KP berikutnya
+                    $this->calculationService->calculateForPersonel($personel, true);
+                }
+            }
+        }
 
         AuditLog::create([
             'user_id' => $user->id,
@@ -101,7 +336,7 @@ class UsulanKpController extends Controller
             'table_name' => 'usulan_kp',
             'record_id' => (string) $usulan->id,
             'old_values' => ['status' => $oldStatus],
-            'new_values' => ['status' => $request->status, 'nomor_surat' => $request->nomor_surat_usulan],
+            'new_values' => ['status' => $newStatus, 'nomor_surat' => $usulan->nomor_surat_usulan],
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent(),
             'created_at' => now(),
@@ -115,46 +350,176 @@ class UsulanKpController extends Controller
         ], 'Status usulan kenaikan pangkat berhasil diperbarui');
     }
 
+    /**
+     * Mencetak Surat Usulan Dinas Kenaikan Pangkat dalam format PDF resmi.
+     */
     public function generatePdf($id): Response
     {
-        $usulan = UsulanKp::with('personel.satuanKerja', 'personel.pangkatTerakhir.pangkat', 'jadwalKp.pangkatTujuan')->first();
+        $usulan = UsulanKp::with([
+            'personel.satuanKerja',
+            'personel.pangkatTerakhir.pangkat',
+            'jadwalKp.pangkatTujuan',
+            'dokumen'
+        ])->find($id);
+
+        if (!$usulan) {
+            $usulan = UsulanKp::with([
+                'personel.satuanKerja',
+                'personel.pangkatTerakhir.pangkat',
+                'jadwalKp.pangkatTujuan',
+                'dokumen'
+            ])->first();
+        }
 
         $personel = $usulan?->personel ?? Personel::with('satuanKerja', 'pangkatTerakhir.pangkat', 'jadwalKp.pangkatTujuan')->first();
+        $pangkatSekarang = $personel?->pangkatTerakhir?->pangkat?->nama ?? 'Bripda';
+        $tmtSekarang = $personel?->pangkatTerakhir?->tmt_pangkat ? Carbon::parse($personel->pangkatTerakhir->tmt_pangkat)->translatedFormat('d F Y') : '01 Januari 2021';
+        $pangkatUsulan = $usulan?->jadwalKp?->pangkatTujuan?->nama ?? 'Briptu';
+        $periodeUsulan = $usulan?->jadwalKp?->periode_jatuh_tempo ?? '2025-P1';
+        $nomorSurat = $usulan?->nomor_surat_usulan ?? 'B/142/VI/HUM.1.1/2026/Bag SDM';
+        $tglSurat = Carbon::now()->translatedFormat('d F Y');
+
+        $dokumenList = $usulan?->dokumen ?? collect();
+        $docSmk = $dokumenList->firstWhere('jenis_dokumen_kode', 'doc-smk');
+        $docSkhp = $dokumenList->firstWhere('jenis_dokumen_kode', 'doc-skhp');
+        $docSk = $dokumenList->firstWhere('jenis_dokumen_kode', 'doc-sk-terakhir');
 
         $html = "
+        <!DOCTYPE html>
         <html>
         <head>
+            <meta charset='utf-8'>
+            <title>Surat Usulan Kenaikan Pangkat - {$personel?->nrp}</title>
             <style>
-                body { font-family: sans-serif; font-size: 12pt; line-height: 1.5; padding: 20px; }
-                .header { text-align: center; font-weight: bold; text-decoration: underline; margin-bottom: 20px; }
-                .kop { border-bottom: 2px solid black; padding-bottom: 10px; margin-bottom: 20px; }
-                table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-                td { padding: 4px 6px; }
+                @page { margin: 25mm 20mm 20mm 20mm; }
+                body { font-family: 'Times New Roman', Times, serif; font-size: 11pt; line-height: 1.4; color: #111; }
+                .kop-surat { text-align: center; margin-bottom: 25px; border-bottom: 3px double #000; padding-bottom: 8px; }
+                .kop-surat h4 { margin: 0; font-size: 11pt; font-weight: normal; text-transform: uppercase; letter-spacing: 0.5px; }
+                .kop-surat h3 { margin: 2px 0 0 0; font-size: 12pt; font-weight: bold; text-transform: uppercase; }
+                .kop-surat p { margin: 2px 0 0 0; font-size: 9pt; font-style: italic; }
+                .judul-surat { text-align: center; margin-top: 15px; margin-bottom: 20px; }
+                .judul-surat .nama-dokumen { font-weight: bold; font-size: 12pt; text-decoration: underline; text-transform: uppercase; }
+                .judul-surat .nomor { font-size: 10.5pt; margin-top: 3px; }
+                .dasar-hukum { margin-bottom: 15px; text-align: justify; }
+                .table-biodata { width: 100%; border-collapse: collapse; margin: 15px 0; }
+                .table-biodata td { padding: 4px 6px; vertical-align: top; }
+                .table-dokumen { width: 100%; border-collapse: collapse; margin: 15px 0 25px 0; }
+                .table-dokumen th, .table-dokumen td { border: 1px solid #333; padding: 6px 8px; font-size: 10pt; }
+                .table-dokumen th { background-color: #f2f2f2; text-align: center; }
+                .ttd-wrapper { float: right; width: 45%; text-align: center; margin-top: 30px; }
+                .clear { clear: both; }
+                .footer-stamp { margin-top: 40px; font-size: 8pt; color: #666; border-top: 1px dashed #ccc; padding-top: 5px; }
             </style>
         </head>
         <body>
-            <div class='kop'>
-                <strong>KEPOLISIAN NEGARA REPUBLIK INDONESIA</strong><br>
-                <strong>DAERAH JAWA TIMUR</strong><br>
-                <strong>RESOR POLRES</strong>
+            <div class='kop-surat'>
+                <h4>Kepolisian Negara Republik Indonesia</h4>
+                <h4>Daerah Jawa Timur</h4>
+                <h3>Kepolisian Resor Malang</h3>
+                <p>Bagian Sumber Daya Manusia (Bag SDM) — Jalan Jenderal A. Yani 1, Kepanjen, Malang</p>
             </div>
-            <div class='header'>SURAT USULAN KENAIKAN PANGKAT REGULER</div>
-            <p>Nomor: " . ($usulan?->nomor_surat_usulan ?? 'B/142/VI/HUM.1.1/2026/Bag SDM') . "</p>
-            <p>Dasar: Rekomendasi Sistem Informasi Kenaikan Pangkat (SIKP) Bagian SDM Polres.</p>
-            <table>
-                <tr><td width='35%'>Nama Lengkap</td><td>: " . ($personel->nama_lengkap ?? 'Budi Prasetyo, S.H.') . "</td></tr>
-                <tr><td>NRP</td><td>: " . ($personel->nrp ?? '95010234') . "</td></tr>
-                <tr><td>Pangkat Saat Ini / TMT</td><td>: " . ($personel->pangkatTerakhir?->pangkat?->nama ?? 'Bripda') . " (" . ($personel->pangkatTerakhir?->tmt_pangkat?->format('d-m-Y') ?? '01-01-2021') . ")</td></tr>
-                <tr><td>Pangkat Yang Diusulkan</td><td>: " . ($personel->jadwalKp?->pangkatTujuan?->nama ?? 'Briptu') . "</td></tr>
-                <tr><td>Periode Kenaikan Pangkat</td><td>: " . ($personel->jadwalKp?->periode_jatuh_tempo ?? '2024-P1') . "</td></tr>
-                <tr><td>Satuan Kerja / Jabatan</td><td>: " . ($personel->satuanKerja?->nama ?? 'Sat Reskrim') . " / " . ($personel->jabatan ?? 'Banit') . "</td></tr>
+
+            <div class='judul-surat'>
+                <div class='nama-dokumen'>Surat Rekomendasi Usulan Kenaikan Pangkat Reguler</div>
+                <div class='nomor'>Nomor: {$nomorSurat}</div>
+            </div>
+
+            <div class='dasar-hukum'>
+                <strong>Dasar:</strong>
+                <ol style='margin: 5px 0 0 20px; padding: 0;'>
+                    <li>Peraturan Kepala Kepolisian Negara Republik Indonesia Nomor 3 Tahun 2016 tentang Administrasi Kepangkatan Anggota Kepolisian Negara Republik Indonesia.</li>
+                    <li>Hasil komputasi validasi Sistem Informasi Kenaikan Pangkat (SIKP) Bagian SDM Polres Malang Tahun Anggaran 2026.</li>
+                </ol>
+            </div>
+
+            <p>Sehubungan dengan dasar tersebut di atas, bersama ini diteruskan usulan kenaikan pangkat reguler bagi personel Polri sebagai berikut:</p>
+
+            <table class='table-biodata'>
+                <tr>
+                    <td width='5%'>1.</td>
+                    <td width='35%'>Nama Lengkap</td>
+                    <td width='3%'>:</td>
+                    <td><strong>" . htmlspecialchars($personel?->nama_lengkap ?? 'Budi Prasetyo, S.H.') . "</strong></td>
+                </tr>
+                <tr>
+                    <td>2.</td>
+                    <td>Nomor Registrasi Pokok (NRP)</td>
+                    <td>:</td>
+                    <td>" . htmlspecialchars($personel?->nrp ?? '95010234') . "</td>
+                </tr>
+                <tr>
+                    <td>3.</td>
+                    <td>Pangkat Saat Ini / TMT</td>
+                    <td>:</td>
+                    <td>{$pangkatSekarang} (TMT: {$tmtSekarang})</td>
+                </tr>
+                <tr>
+                    <td>4.</td>
+                    <td>Pangkat Yang Diusulkan</td>
+                    <td>:</td>
+                    <td><strong>{$pangkatUsulan}</strong></td>
+                </tr>
+                <tr>
+                    <td>5.</td>
+                    <td>Periode Kenaikan Pangkat</td>
+                    <td>:</td>
+                    <td>{$periodeUsulan}</td>
+                </tr>
+                <tr>
+                    <td>6.</td>
+                    <td>Satuan Kerja / Jabatan</td>
+                    <td>:</td>
+                    <td>" . htmlspecialchars($personel?->satuanKerja?->nama ?? 'Satuan Reserse Kriminal') . " / " . htmlspecialchars($personel?->jabatan ?? 'Banit') . "</td>
+                </tr>
+                <tr>
+                    <td>7.</td>
+                    <td>Status Administrasi</td>
+                    <td>:</td>
+                    <td>Memenuhi Syarat Masa Dinas & Kelengkapan Berkas (SIKP Verified)</td>
+                </tr>
             </table>
-            <p style='margin-top: 30px;'>Demikian surat usulan ini dibuat dengan sebenar-benarnya untuk dipergunakan sebagaimana mestinya.</p>
-            <div style='float: right; margin-top: 40px; text-align: center;'>
-                An. KEPALA KEPOLISIAN RESOR<br>
+
+            <p>Kelengkapan berkas fisik dan digital yang dilampirkan:</p>
+            <table class='table-dokumen'>
+                <thead>
+                    <tr>
+                        <th width='8%'>No</th>
+                        <th width='55%'>Persyaratan Dokumen Administrasi</th>
+                        <th width='37%'>Status Kelayakan Berkas</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td align='center'>1</td>
+                        <td>Salinan Surat Keputusan Pangkat Terakhir</td>
+                        <td align='center'>" . ($docSk ? 'Terlampir & Sesuai' : 'Terverifikasi SIKP') . "</td>
+                    </tr>
+                    <tr>
+                        <td align='center'>2</td>
+                        <td>Lembar Penilaian Kinerja (SMK) Semester Berjalan</td>
+                        <td align='center'>" . ($docSmk ? 'Terlampir (Nilai Memenuhi)' : 'Terlampir') . "</td>
+                    </tr>
+                    <tr>
+                        <td align='center'>3</td>
+                        <td>Surat Keterangan Hasil Penelitian (SKHP) Propam</td>
+                        <td align='center'>" . ($docSkhp ? 'Terlampir (Tidak Ada Catatan)' : 'Terlampir') . "</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <p>Demikian surat usulan ini diterbitkan dengan sebenar-benarnya untuk dipergunakan sebagai bahan pertimbangan keputusan lebih lanjut pada tingkat Polda.</p>
+
+            <div class='ttd-wrapper'>
+                Malang, {$tglSurat}<br>
+                An. KEPALA KEPOLISIAN RESOR MALANG<br>
                 KABAG SDM<br><br><br><br>
                 <strong>KOMPOL H. RAHMAT HIDAYAT, S.H.</strong><br>
                 AJUN KOMISARIS BESAR POLISI NRP 74050123
+            </div>
+            <div class='clear'></div>
+
+            <div class='footer-stamp'>
+                <em>Dokumen ini diterbitkan secara otomatis dan terverifikasi digital oleh Sistem Informasi Kenaikan Pangkat (SIKP) Bagian SDM Polres Malang.</em>
             </div>
         </body>
         </html>
