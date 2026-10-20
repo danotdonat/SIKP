@@ -192,6 +192,21 @@
               "path": ["master", "reduction-types"]
             }
           }
+        },
+        {
+          "name": "2.4 Get Master Satuan Kerja",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/master/satuan-kerja",
+              "host": ["{{baseUrl}}"],
+              "path": ["master", "satuan-kerja"]
+            }
+          }
         }
       ]
     },
@@ -227,9 +242,10 @@
               { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
             ],
             "url": {
-              "raw": "{{baseUrl}}/personel/per-01",
+              "raw": "{{baseUrl}}/personel/1",
               "host": ["{{baseUrl}}"],
-              "path": ["personel", "per-01"]
+              "path": ["personel", "1"],
+              "description": "Mendukung pencarian via ID personel numerik (contoh: 1) atau Nomor Registrasi Pokok (contoh: 95010234)"
             }
           }
         },
@@ -247,9 +263,36 @@
               "raw": "{\n  \"nama_panggilan\": \"Budi\",\n  \"no_wa\": \"081299998888\",\n  \"alamat\": \"Jl. Bhayangkara Asrama Polisi Blok B No 12\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/personel/per-01",
+              "raw": "{{baseUrl}}/personel/1",
               "host": ["{{baseUrl}}"],
-              "path": ["personel", "per-01"]
+              "path": ["personel", "1"]
+            }
+          }
+        },
+        {
+          "name": "3.4 Preview Import Excel Personel",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "disabled": true,
+                  "description": "Pilih file Excel (.xlsx) atau CSV sebelum mencentang field ini"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/personel/import-excel/preview",
+              "host": ["{{baseUrl}}"],
+              "path": ["personel", "import-excel", "preview"]
             }
           }
         }
@@ -341,9 +384,9 @@
               "raw": "{\n  \"action\": \"APPROVE\",\n  \"catatan\": \"Sertifikat terverifikasi valid di database Lemdiklat\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/pengajuan-data/req-99/review",
+              "raw": "{{baseUrl}}/pengajuan-data/1/review",
               "host": ["{{baseUrl}}"],
-              "path": ["pengajuan-data", "req-99", "review"]
+              "path": ["pengajuan-data", "1", "review"]
             }
           }
         }

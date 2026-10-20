@@ -218,6 +218,23 @@ X-Request-Id: <uuid-v4-opsional-untuk-audit-trace>
   }
   ```
 
+#### 2.4 Daftar Master Satuan Kerja
+* **Endpoint**: `GET /master/satuan-kerja`
+* **Akses**: Terautentikasi
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "message": "Master satuan kerja berhasil dimuat",
+    "data": [
+      { "id": 1, "kode": "BAG_SDM", "nama": "Bagian Sumber Daya Manusia" },
+      { "id": 2, "kode": "SAT_RESKRIM", "nama": "Satuan Reserse Kriminal" },
+      { "id": 3, "kode": "SAT_LANTAS", "nama": "Satuan Lalu Lintas" },
+      { "id": 4, "kode": "SI_TIK", "nama": "Seksi Teknologi Informasi dan Komunikasi" }
+    ]
+  }
+  ```
+
 ---
 
 ### MODUL 3: DATA POKOK & RIWAYAT PERSONEL (`/personel`)
