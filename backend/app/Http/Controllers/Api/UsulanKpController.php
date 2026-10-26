@@ -250,18 +250,8 @@ class UsulanKpController extends Controller
         $user = $request->user();
         $usulan = UsulanKp::with('personel', 'jadwalKp.pangkatTujuan')->find($id);
 
-        // Fallback untuk kemudahan testing jika record tidak ditemukan
         if (!$usulan) {
-            $usulan = UsulanKp::with('personel', 'jadwalKp.pangkatTujuan')->first();
-        }
-
-        if (!$usulan) {
-            $firstPersonel = Personel::first();
-            $usulan = UsulanKp::create([
-                'personel_id' => $firstPersonel->id,
-                'status' => 'DRAFT',
-            ]);
-            $usulan->load('personel', 'jadwalKp.pangkatTujuan');
+            return $this->errorResponse('Usulan kenaikan pangkat tidak ditemukan.', 404, 'USULAN_NOT_FOUND');
         }
 
         $oldStatus = $usulan->status;
@@ -377,15 +367,6 @@ class UsulanKpController extends Controller
         ])->find($id);
 
         if (!$usulan) {
-            $usulan = UsulanKp::with([
-                'personel.satuanKerja',
-                'personel.pangkatTerakhir.pangkat',
-                'jadwalKp.pangkatTujuan',
-                'dokumen'
-            ])->first();
-        }
-
-        if (!$usulan) {
             return $this->errorResponse('Usulan kenaikan pangkat tidak ditemukan.', 404, 'USULAN_NOT_FOUND');
         }
 
@@ -396,15 +377,23 @@ class UsulanKpController extends Controller
             }
         }
 
-        $personel = $usulan->personel ?? Personel::with('satuanKerja', 'pangkatTerakhir.pangkat', 'jadwalKp.pangkatTujuan')->first();
-        $pangkatSekarang = $personel?->pangkatTerakhir?->pangkat?->nama ?? 'Bripda';
-        $tmtSekarang = $personel?->pangkatTerakhir?->tmt_pangkat ? Carbon::parse($personel->pangkatTerakhir->tmt_pangkat)->translatedFormat('d F Y') : '01 Januari 2021';
-        $pangkatUsulan = $usulan?->jadwalKp?->pangkatTujuan?->nama ?? 'Briptu';
-        $periodeUsulan = $usulan?->jadwalKp?->periode_jatuh_tempo ?? '2025-P1';
-        $nomorSurat = $usulan?->nomor_surat_usulan ?? 'B/142/VI/HUM.1.1/2026/Bag SDM';
-        $tglSurat = Carbon::now()->translatedFormat('d F Y');
+        $personel = $usulan->personel;
+        if (!$personel) {
+            return $this->errorResponse('Data personel terkait usulan ini tidak ditemukan.', 404, 'PERSONEL_NOT_FOUND');
+        }
 
-        $dokumenList = $usulan?->dokumen ?? collect();
+        $pangkatSekarang = htmlspecialchars($personel->pangkatTerakhir?->pangkat?->nama ?? '-', ENT_QUOTES, 'UTF-8');
+        $tmtSekarang = htmlspecialchars($personel->pangkatTerakhir?->tmt_pangkat ? Carbon::parse($personel->pangkatTerakhir->tmt_pangkat)->translatedFormat('d F Y') : '-', ENT_QUOTES, 'UTF-8');
+        $pangkatUsulan = htmlspecialchars($usulan->jadwalKp?->pangkatTujuan?->nama ?? '-', ENT_QUOTES, 'UTF-8');
+        $periodeUsulan = htmlspecialchars($usulan->jadwalKp?->periode_jatuh_tempo ?? '-', ENT_QUOTES, 'UTF-8');
+        $nomorSurat = htmlspecialchars($usulan->nomor_surat_usulan ?? 'B/---/VI/HUM.1.1/2026/Bag SDM', ENT_QUOTES, 'UTF-8');
+        $tglSurat = htmlspecialchars(Carbon::now()->translatedFormat('d F Y'), ENT_QUOTES, 'UTF-8');
+        $personelNrp = htmlspecialchars($personel->nrp ?? '-', ENT_QUOTES, 'UTF-8');
+        $personelNama = htmlspecialchars($personel->nama_lengkap ?? '-', ENT_QUOTES, 'UTF-8');
+        $satkerNama = htmlspecialchars($personel->satuanKerja?->nama ?? '-', ENT_QUOTES, 'UTF-8');
+        $jabatanNama = htmlspecialchars($personel->jabatan ?? '-', ENT_QUOTES, 'UTF-8');
+
+        $dokumenList = $usulan->dokumen ?? collect();
         $docSmk = $dokumenList->firstWhere('jenis_dokumen_kode', 'doc-smk');
         $docSkhp = $dokumenList->firstWhere('jenis_dokumen_kode', 'doc-skhp');
         $docSk = $dokumenList->firstWhere('jenis_dokumen_kode', 'doc-sk-terakhir');
@@ -414,7 +403,7 @@ class UsulanKpController extends Controller
         <html>
         <head>
             <meta charset='utf-8'>
-            <title>Surat Usulan Kenaikan Pangkat - {$personel?->nrp}</title>
+            <title>Surat Usulan Kenaikan Pangkat - {$personelNrp}</title>
             <style>
                 @page { margin: 25mm 20mm 20mm 20mm; }
                 body { font-family: 'Times New Roman', Times, serif; font-size: 11pt; line-height: 1.4; color: #111; }
@@ -464,13 +453,13 @@ class UsulanKpController extends Controller
                     <td width='5%'>1.</td>
                     <td width='35%'>Nama Lengkap</td>
                     <td width='3%'>:</td>
-                    <td><strong>" . htmlspecialchars($personel?->nama_lengkap ?? 'Budi Prasetyo, S.H.') . "</strong></td>
+                    <td><strong>{$personelNama}</strong></td>
                 </tr>
                 <tr>
                     <td>2.</td>
                     <td>Nomor Registrasi Pokok (NRP)</td>
                     <td>:</td>
-                    <td>" . htmlspecialchars($personel?->nrp ?? '95010234') . "</td>
+                    <td>{$personelNrp}</td>
                 </tr>
                 <tr>
                     <td>3.</td>
@@ -494,7 +483,7 @@ class UsulanKpController extends Controller
                     <td>6.</td>
                     <td>Satuan Kerja / Jabatan</td>
                     <td>:</td>
-                    <td>" . htmlspecialchars($personel?->satuanKerja?->nama ?? 'Satuan Reserse Kriminal') . " / " . htmlspecialchars($personel?->jabatan ?? 'Banit') . "</td>
+                    <td>{$satkerNama} / {$jabatanNama}</td>
                 </tr>
                 <tr>
                     <td>7.</td>

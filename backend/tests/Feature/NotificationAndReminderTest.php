@@ -40,6 +40,7 @@ class NotificationAndReminderTest extends TestCase
 
         // Jalankan artisan command scanner
         $this->artisan('sikp:scan-reminders', ['--force' => true])
+            ->expectsConfirmation('PERINGATAN: Flag --force akan mengirim notifikasi ke seluruh personel tanpa memeriksa batas milestone & deduplikasi hari ini. Lanjutkan?', 'yes')
             ->assertExitCode(0);
 
         // Verifikasi in-app log tercatat

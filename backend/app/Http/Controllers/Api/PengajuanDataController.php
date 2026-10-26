@@ -97,17 +97,17 @@ class PengajuanDataController extends Controller
             $type = 'pendidikan';
         }
 
-        // Jika id dummy mock untuk Postman testing (req-99)
-        if (!$record) {
-            $kejuruanFirst = Kejuruan::where('status', 'DIAJUKAN')->first();
-            if ($kejuruanFirst) {
-                $record = $kejuruanFirst;
-                $type = 'kejuruan';
-            }
-        }
-
         if (!$record) {
             return $this->errorResponse('Pengajuan tidak ditemukan.', 404, 'SUBMISSION_NOT_FOUND');
+        }
+
+        // Guard status: hanya pengajuan berstatus DIAJUKAN yang dapat ditinjau
+        if ($record->status !== 'DIAJUKAN') {
+            return $this->errorResponse(
+                "Pengajuan ini tidak dapat ditinjau lagi karena sudah berstatus '{$record->status}'.",
+                422,
+                'INVALID_STATUS_TRANSITION'
+            );
         }
 
         $newStatus = $request->action === 'APPROVE' ? 'DISETUJUI' : 'DITOLAK';

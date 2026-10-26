@@ -133,3 +133,11 @@
   * Server diputuskan menggunakan **Tailscale Mesh VPN** untuk isolasi akses (tidak membuka port 80/443 ke internet publik).
   * Frontend diposisikan terpisah (*decoupled*) berbasis REST API v1 JSON, memberikan keleluasaan penuh bagi Zein untuk menentukan UI framework.
   * Seluruh aplikasi akan dibungkus dalam **Docker Compose** dan pengujian awal menggunakan seeder **30-50 personel dummy**.
+* **2026-10-26 (Hardening & Keamanan Alur Modul Rezal - Action Items Selesai)**:
+  * Menghapus seluruh testing fallback mock dari `UsulanKpController::updateStatus()`, `UsulanKpController::generatePdf()`, dan `PengajuanDataController::review()`.
+  * Menambahkan guard status `!== 'DIAJUKAN'` di `PengajuanDataController::review()` untuk mencegah multiple review berkas.
+  * Mengganti raw string interpolation `pg_dump` ke format array aman Symfony `Process` di `BackupSystemCommand`.
+  * Meng-escape seluruh variabel template dinas PDF dengan `htmlspecialchars(..., ENT_QUOTES, 'UTF-8')` di `UsulanKpController::generatePdf()`.
+  * Menambahkan prompt konfirmasi CLI pada flag `--force` di `ScanPromotionRemindersCommand`.
+  * Menambahkan unit & feature test coverage untuk penanganan HTTP 404 dan guard 422 di `UsulanWorkflowTest`.
+

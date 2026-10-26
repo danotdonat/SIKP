@@ -15,6 +15,36 @@
       "key": "sanctum_token",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "personel_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "sdm_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "superadmin_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "personel_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "pengajuan_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "usulan_id",
+      "value": "1",
+      "type": "string"
     }
   ],
   "item": [
@@ -31,8 +61,9 @@
                   "if (pm.response.code === 200) {",
                   "    var jsonData = pm.response.json();",
                   "    if (jsonData.data && jsonData.data.token) {",
-                  "        pm.collectionVariables.set('sanctum_token', jsonData.data.token);",
-                  "        console.log('Sanctum token tersimpan otomatis ke collection variable!');",
+                  "        pm.collectionVariables.set(\"sanctum_token\", jsonData.data.token);",
+                  "        pm.collectionVariables.set(\"personel_token\", jsonData.data.token);",
+                  "        console.log(\"Sanctum token Bripda Budi tersimpan otomatis!\");",
                   "    }",
                   "}"
                 ],
@@ -43,8 +74,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -52,8 +89,13 @@
             },
             "url": {
               "raw": "{{baseUrl}}/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
             }
           }
         },
@@ -67,8 +109,9 @@
                   "if (pm.response.code === 200) {",
                   "    var jsonData = pm.response.json();",
                   "    if (jsonData.data && jsonData.data.token) {",
-                  "        pm.collectionVariables.set('sanctum_token', jsonData.data.token);",
-                  "        console.log('Sanctum token Admin SDM tersimpan otomatis!');",
+                  "        pm.collectionVariables.set(\"sanctum_token\", jsonData.data.token);",
+                  "        pm.collectionVariables.set(\"sdm_token\", jsonData.data.token);",
+                  "        console.log(\"Sanctum token Admin SDM tersimpan otomatis!\");",
                   "    }",
                   "}"
                 ],
@@ -79,8 +122,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -88,34 +137,107 @@
             },
             "url": {
               "raw": "{{baseUrl}}/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
             }
           }
         },
         {
-          "name": "1.3 Get Profil Pengguna Aktif (Me)",
-          "request": {
-            "method": "GET",
-            "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/auth/me",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "me"]
+          "name": "1.3 Login Superadmin TIK (Opsional)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.data && jsonData.data.token) {",
+                  "        pm.collectionVariables.set(\"sanctum_token\", jsonData.data.token);",
+                  "        pm.collectionVariables.set(\"superadmin_token\", jsonData.data.token);",
+                  "        console.log(\"Sanctum token Superadmin TIK tersimpan otomatis!\");",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
             }
-          }
-        },
-        {
-          "name": "1.4 Ubah Password",
+          ],
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nrp\": \"superadmin\",\n  \"password\": \"PasswordTIK123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.4 Get Profil Pengguna Aktif (Me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.5 Ubah Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -123,23 +245,39 @@
             },
             "url": {
               "raw": "{{baseUrl}}/auth/change-password",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "change-password"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "change-password"
+              ]
             }
           }
         },
         {
-          "name": "1.5 Logout",
+          "name": "1.6 Logout",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/logout",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "logout"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
             }
           }
         }
@@ -153,13 +291,24 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/master/pangkat",
-              "host": ["{{baseUrl}}"],
-              "path": ["master", "pangkat"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "master",
+                "pangkat"
+              ]
             }
           }
         },
@@ -168,13 +317,24 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/master/mddp-rules",
-              "host": ["{{baseUrl}}"],
-              "path": ["master", "mddp-rules"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "master",
+                "mddp-rules"
+              ]
             }
           }
         },
@@ -183,13 +343,24 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/master/reduction-types",
-              "host": ["{{baseUrl}}"],
-              "path": ["master", "reduction-types"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "master",
+                "reduction-types"
+              ]
             }
           }
         },
@@ -198,13 +369,24 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/master/satuan-kerja",
-              "host": ["{{baseUrl}}"],
-              "path": ["master", "satuan-kerja"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "master",
+                "satuan-kerja"
+              ]
             }
           }
         }
@@ -218,34 +400,81 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/personel?page=1&per_page=20&search=",
-              "host": ["{{baseUrl}}"],
-              "path": ["personel"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "personel"
+              ],
               "query": [
-                { "key": "page", "value": "1" },
-                { "key": "per_page", "value": "20" },
-                { "key": "search", "value": "" }
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "20"
+                },
+                {
+                  "key": "search",
+                  "value": ""
+                }
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.data && jsonData.data.length > 0) {",
+                  "        pm.collectionVariables.set(\"personel_id\", jsonData.data[0].id.toString());",
+                  "        console.log(\"personel_id disinkronkan:\", jsonData.data[0].id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         },
         {
           "name": "3.2 Get Detail Personel",
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "url": {
-              "raw": "{{baseUrl}}/personel/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["personel", "1"],
-              "description": "Mendukung pencarian via ID personel numerik (contoh: 1) atau Nomor Registrasi Pokok (contoh: 95010234)"
+              "raw": "{{baseUrl}}/personel/{{personel_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "personel",
+                "{{personel_id}}"
+              ],
+              "description": "Mendukung pencarian via ID personel numerik dinamis ({{personel_id}}) atau Nomor Registrasi Pokok (contoh: 95010234)"
             }
           }
         },
@@ -254,18 +483,32 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"nama_panggilan\": \"Budi\",\n  \"no_wa\": \"081299998888\",\n  \"alamat\": \"Jl. Bhayangkara Asrama Polisi Blok B No 12\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/personel/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["personel", "1"]
+              "raw": "{{baseUrl}}/personel/{{personel_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "personel",
+                "{{personel_id}}"
+              ]
             }
           }
         },
@@ -274,8 +517,14 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "body": {
               "mode": "formdata",
@@ -291,8 +540,14 @@
             },
             "url": {
               "raw": "{{baseUrl}}/personel/import-excel/preview",
-              "host": ["{{baseUrl}}"],
-              "path": ["personel", "import-excel", "preview"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "personel",
+                "import-excel",
+                "preview"
+              ]
             }
           }
         }
@@ -306,9 +561,18 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -316,8 +580,13 @@
             },
             "url": {
               "raw": "{{baseUrl}}/kalkulasi/simulasi",
-              "host": ["{{baseUrl}}"],
-              "path": ["kalkulasi", "simulasi"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kalkulasi",
+                "simulasi"
+              ]
             }
           }
         },
@@ -326,16 +595,33 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/kalkulasi/jadwal?periode=2025-P1&status_usulan=SEMUA",
-              "host": ["{{baseUrl}}"],
-              "path": ["kalkulasi", "jadwal"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kalkulasi",
+                "jadwal"
+              ],
               "query": [
-                { "key": "periode", "value": "2025-P1" },
-                { "key": "status_usulan", "value": "SEMUA" }
+                {
+                  "key": "periode",
+                  "value": "2025-P1"
+                },
+                {
+                  "key": "status_usulan",
+                  "value": "SEMUA"
+                }
               ]
             }
           }
@@ -350,43 +636,108 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "body": {
               "mode": "formdata",
               "formdata": [
-                { "key": "jenis", "value": "KEJURUAN", "type": "text" },
-                { "key": "nama", "value": "Dikjur Reskrim Tindak Pidana Korupsi", "type": "text" },
-                { "key": "penyelenggara_institusi", "value": "Lemdiklat Polri", "type": "text" },
-                { "key": "tanggal_lulus", "value": "2023-08-15", "type": "text" },
-                { "key": "lampiran_file", "type": "file", "src": "", "disabled": true, "description": "Opsional: Pilih file dokumen .pdf/.jpg/.png nyata sebelum mencentang field ini" }
+                {
+                  "key": "jenis",
+                  "value": "KEJURUAN",
+                  "type": "text"
+                },
+                {
+                  "key": "nama",
+                  "value": "Dikjur Reskrim Tindak Pidana Korupsi",
+                  "type": "text"
+                },
+                {
+                  "key": "penyelenggara_institusi",
+                  "value": "Lemdiklat Polri",
+                  "type": "text"
+                },
+                {
+                  "key": "tanggal_lulus",
+                  "value": "2023-08-15",
+                  "type": "text"
+                },
+                {
+                  "key": "lampiran_file",
+                  "type": "file",
+                  "src": "",
+                  "disabled": true,
+                  "description": "Opsional: Pilih file dokumen .pdf/.jpg/.png nyata sebelum mencentang field ini"
+                }
               ]
             },
             "url": {
               "raw": "{{baseUrl}}/pengajuan-data",
-              "host": ["{{baseUrl}}"],
-              "path": ["pengajuan-data"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengajuan-data"
+              ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.data && jsonData.data.pengajuan_id) {",
+                  "        pm.collectionVariables.set(\"pengajuan_id\", jsonData.data.pengajuan_id.toString());",
+                  "        console.log(\"pengajuan_id tersimpan otomatis:\", jsonData.data.pengajuan_id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         },
         {
           "name": "5.2 SDM Review & Persetujuan Pengajuan",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"action\": \"APPROVE\",\n  \"catatan\": \"Sertifikat terverifikasi valid di database Lemdiklat\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/pengajuan-data/1/review",
-              "host": ["{{baseUrl}}"],
-              "path": ["pengajuan-data", "1", "review"]
+              "raw": "{{baseUrl}}/pengajuan-data/{{pengajuan_id}}/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengajuan-data",
+                "{{pengajuan_id}}",
+                "review"
+              ],
+              "description": "Catatan Keamanan: Endpoint ini memiliki guard ketat. Hanya pengajuan berstatus DIAJUKAN yang dapat ditinjau (mengembalikan 422 INVALID_STATUS_TRANSITION jika sudah disetujui/ditolak) dan ID yang tidak valid akan mengembalikan 404 SUBMISSION_NOT_FOUND tanpa fallback mock."
             }
           }
         }
@@ -400,9 +751,18 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -410,18 +770,45 @@
             },
             "url": {
               "raw": "{{baseUrl}}/usulan-kp",
-              "host": ["{{baseUrl}}"],
-              "path": ["usulan-kp"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usulan-kp"
+              ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.data && jsonData.data.usulan_id) {",
+                  "        pm.collectionVariables.set(\"usulan_id\", jsonData.data.usulan_id.toString());",
+                  "        console.log(\"usulan_id tersimpan otomatis:\", jsonData.data.usulan_id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         },
         {
           "name": "6.2 Unggah Dokumen Persyaratan Usulan",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "body": {
               "mode": "formdata",
@@ -446,9 +833,16 @@
               ]
             },
             "url": {
-              "raw": "{{baseUrl}}/usulan-kp/1/dokumen",
-              "host": ["{{baseUrl}}"],
-              "path": ["usulan-kp", "1", "dokumen"]
+              "raw": "{{baseUrl}}/usulan-kp/{{usulan_id}}/dokumen",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usulan-kp",
+                "{{usulan_id}}",
+                "dokumen"
+              ],
+              "description": "Pilih berkas fisik .pdf/.jpg/.png nyata sebelum mencentang field file. ID usulan mengacu pada {{usulan_id}} dinamis."
             }
           }
         },
@@ -457,33 +851,81 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/usulan-kp?page=1&per_page=15",
-              "host": ["{{baseUrl}}"],
-              "path": ["usulan-kp"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usulan-kp"
+              ],
               "query": [
-                { "key": "page", "value": "1" },
-                { "key": "per_page", "value": "15" },
-                { "key": "status", "value": "DIAJUKAN", "disabled": true }
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "15"
+                },
+                {
+                  "key": "status",
+                  "value": "DIAJUKAN",
+                  "disabled": true
+                }
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.data && jsonData.data.length > 0) {",
+                  "        pm.collectionVariables.set(\"usulan_id\", jsonData.data[0].id.toString());",
+                  "        console.log(\"usulan_id disinkronkan dari daftar usulan:\", jsonData.data[0].id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         },
         {
           "name": "6.4 Detail Usulan Kenaikan Pangkat",
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "url": {
-              "raw": "{{baseUrl}}/usulan-kp/1",
-              "host": ["{{baseUrl}}"],
-              "path": ["usulan-kp", "1"]
+              "raw": "{{baseUrl}}/usulan-kp/{{usulan_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usulan-kp",
+                "{{usulan_id}}"
+              ]
             }
           }
         },
@@ -492,18 +934,34 @@
           "request": {
             "method": "PATCH",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"status\": \"DITERUSKAN\",\n  \"nomor_surat_usulan\": \"B/142/VI/HUM.1.1/2026/Bag SDM\",\n  \"catatan\": \"Berkas lengkap dan diteruskan ke Biro SDM Polda Jatim\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/usulan-kp/1/status",
-              "host": ["{{baseUrl}}"],
-              "path": ["usulan-kp", "1", "status"]
+              "raw": "{{baseUrl}}/usulan-kp/{{usulan_id}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usulan-kp",
+                "{{usulan_id}}",
+                "status"
+              ],
+              "description": "Catatan Keamanan: Seluruh fallback mock ke record pertama telah dihapus demi integritas data. Pastikan {{usulan_id}} valid atau jalankan request 6.1 / 6.3 terlebih dahulu. Mengembalikan HTTP 404 USULAN_NOT_FOUND jika ID tidak ditemukan."
             }
           }
         },
@@ -512,12 +970,22 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "url": {
-              "raw": "{{baseUrl}}/usulan-kp/1/pdf",
-              "host": ["{{baseUrl}}"],
-              "path": ["usulan-kp", "1", "pdf"]
+              "raw": "{{baseUrl}}/usulan-kp/{{usulan_id}}/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usulan-kp",
+                "{{usulan_id}}",
+                "pdf"
+              ],
+              "description": "Menghasilkan stream PDF resmi dinas surat rekomendasi usulan kenaikan pangkat. Mengembalikan HTTP 404 jika {{usulan_id}} tidak ditemukan."
             }
           }
         }
@@ -531,13 +999,24 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/notifikasi/saya",
-              "host": ["{{baseUrl}}"],
-              "path": ["notifikasi", "saya"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifikasi",
+                "saya"
+              ]
             }
           }
         },
@@ -546,13 +1025,24 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/notifikasi/logs",
-              "host": ["{{baseUrl}}"],
-              "path": ["notifikasi", "logs"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifikasi",
+                "logs"
+              ]
             }
           }
         }
@@ -566,16 +1056,32 @@
           "request": {
             "method": "GET",
             "header": [
-              { "key": "Accept", "value": "application/json" },
-              { "key": "Authorization", "value": "Bearer {{sanctum_token}}" }
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
             ],
             "url": {
               "raw": "{{baseUrl}}/audit-logs?page=1&per_page=20",
-              "host": ["{{baseUrl}}"],
-              "path": ["audit-logs"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "audit-logs"
+              ],
               "query": [
-                { "key": "page", "value": "1" },
-                { "key": "per_page", "value": "20" }
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "20"
+                }
               ]
             }
           }

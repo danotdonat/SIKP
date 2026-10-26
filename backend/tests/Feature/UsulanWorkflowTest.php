@@ -255,5 +255,96 @@ class UsulanWorkflowTest extends TestCase
                 ],
             ]);
     }
+
+    public function test_update_status_usulan_tidak_ditemukan_mengembalikan_404(): void
+    {
+        $userSdm = User::where('nrp', 'sdm_operator1')->first();
+        if (!$userSdm) {
+            $this->markTestSkipped('User SDM belum ada.');
+        }
+
+        $response = $this->actingAs($userSdm, 'sanctum')
+            ->patchJson('/api/v1/usulan-kp/999999/status', [
+                'status' => 'DIPERIKSA_SDM',
+            ]);
+
+        $response->assertStatus(404)
+            ->assertJson([
+                'success' => false,
+                'error' => [
+                    'code' => 'USULAN_NOT_FOUND',
+                ],
+            ]);
+    }
+
+    public function test_generate_pdf_usulan_tidak_ditemukan_mengembalikan_404(): void
+    {
+        $userSdm = User::where('nrp', 'sdm_operator1')->first();
+        if (!$userSdm) {
+            $this->markTestSkipped('User SDM belum ada.');
+        }
+
+        $response = $this->actingAs($userSdm, 'sanctum')
+            ->getJson('/api/v1/usulan-kp/999999/pdf');
+
+        $response->assertStatus(404)
+            ->assertJson([
+                'success' => false,
+                'error' => [
+                    'code' => 'USULAN_NOT_FOUND',
+                ],
+            ]);
+    }
+
+    public function test_review_pengajuan_data_tidak_ditemukan_mengembalikan_404(): void
+    {
+        $userSdm = User::where('nrp', 'sdm_operator1')->first();
+        if (!$userSdm) {
+            $this->markTestSkipped('User SDM belum ada.');
+        }
+
+        $response = $this->actingAs($userSdm, 'sanctum')
+            ->postJson('/api/v1/pengajuan-data/999999/review', [
+                'action' => 'APPROVE',
+            ]);
+
+        $response->assertStatus(404)
+            ->assertJson([
+                'success' => false,
+                'error' => [
+                    'code' => 'SUBMISSION_NOT_FOUND',
+                ],
+            ]);
+    }
+
+    public function test_review_pengajuan_data_yang_bukan_diajukan_mengembalikan_422(): void
+    {
+        $userSdm = User::where('nrp', 'sdm_operator1')->first();
+        $userBudi = User::where('nrp', '95010234')->first();
+        if (!$userSdm || !$userBudi) {
+            $this->markTestSkipped('User dummy belum lengkap.');
+        }
+
+        $kejuruan = Kejuruan::create([
+            'personel_id' => $userBudi->personel->id,
+            'nama_kejuruan' => 'Dikjur Sudah Diproses',
+            'penyelenggara' => 'Lemdiklat',
+            'tanggal_lulus' => '2023-01-01',
+            'status' => 'DISETUJUI',
+        ]);
+
+        $response = $this->actingAs($userSdm, 'sanctum')
+            ->postJson("/api/v1/pengajuan-data/{$kejuruan->id}/review", [
+                'action' => 'APPROVE',
+            ]);
+
+        $response->assertStatus(422)
+            ->assertJson([
+                'success' => false,
+                'error' => [
+                    'code' => 'INVALID_STATUS_TRANSITION',
+                ],
+            ]);
+    }
 }
 

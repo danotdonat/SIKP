@@ -99,7 +99,17 @@ class BackupSystemCommand extends Command
         // Coba jalankan utilitas native pg_dump jika tersedia di sistem
         try {
             $envVars = ['PGPASSWORD' => $dbPass];
-            $command = "pg_dump -h {$dbHost} -p {$dbPort} -U {$dbUser} -F p -b -v -f \"{$outputFile}\" {$dbName}";
+            $command = [
+                'pg_dump',
+                '-h', (string) $dbHost,
+                '-p', (string) $dbPort,
+                '-U', (string) $dbUser,
+                '-F', 'p',
+                '-b',
+                '-v',
+                '-f', $outputFile,
+                (string) $dbName,
+            ];
 
             $result = Process::env($envVars)->run($command);
 

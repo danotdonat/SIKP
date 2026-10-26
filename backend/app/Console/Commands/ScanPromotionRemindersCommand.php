@@ -36,6 +36,14 @@ class ScanPromotionRemindersCommand extends Command
         $today = Carbon::today();
         $isForce = (bool) $this->option('force');
 
+        // Pengamanan operasional: cegah mass notification tidak sengaja saat interaktif
+        if ($isForce && $this->input->isInteractive()) {
+            if (!$this->confirm('PERINGATAN: Flag --force akan mengirim notifikasi ke seluruh personel tanpa memeriksa batas milestone & deduplikasi hari ini. Lanjutkan?', false)) {
+                $this->warn('Eksekusi pemindaian pengingat dibatalkan oleh pengguna.');
+                return self::SUCCESS;
+            }
+        }
+
         $jadwalList = JadwalKp::with(['personel', 'pangkatTujuan'])
             ->whereNotNull('batas_pengajuan')
             ->get();
