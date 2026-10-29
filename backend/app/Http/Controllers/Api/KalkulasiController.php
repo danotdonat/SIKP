@@ -36,11 +36,20 @@ class KalkulasiController extends Controller
 
     public function jadwal(Request $request): JsonResponse
     {
+        $user = $request->user();
+
         $query = JadwalKp::with([
             'personel.satuanKerja',
             'pangkatAsal',
             'pangkatTujuan',
         ]);
+
+        // Pembatasan RBAC: Personel biasa hanya boleh melihat jadwal miliknya sendiri
+        if (!$user->hasAnyRole(['superadmin', 'admin_sdm', 'pimpinan'])) {
+            $query->whereHas('personel', function ($q) use ($user) {
+                $q->where('user_id', $user->id);
+            });
+        }
 
         if ($periode = $request->input('periode')) {
             $query->where('periode_jatuh_tempo', $periode);

@@ -19,6 +19,8 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class UsulanKpController extends Controller
 {
@@ -545,5 +547,35 @@ class UsulanKpController extends Controller
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="Surat_Usulan_KP_' . ($personel->nrp ?? 'SIKP') . '.pdf"',
         ]);
+    }
+
+    /**
+     * Menampilkan atau mengunduh berkas fisik kelengkapan usulan KP secara aman.
+     */
+    public function viewDokumen(Request $request, $dokumenId)
+    {
+        $user = $request->user();
+        $dokumen = UsulanDokumen::with('usulan.personel')->find($dokumenId);
+
+        if (!$dokumen) {
+            return $this->errorResponse('Dokumen usulan tidak ditemukan.', 404, 'DOCUMENT_NOT_FOUND');
+        }
+
+        // Kebijakan otorisasi: Pemilik berkas usulan atau Staf SDM/Pimpinan
+        if (!$user->hasAnyRole(['superadmin', 'admin_sdm', 'pimpinan'])) {
+            if ($dokumen->usulan?->personel_id !== $user->personel?->id) {
+                return $this->errorResponse('Anda tidak berhak mengakses dokumen usulan ini.', 403, 'FORBIDDEN_ACCESS');
+            }
+        }
+
+        if (empty($dokumen->file_path) || !Storage::disk('local')->exists($dokumen->file_path)) {
+            return $this->errorResponse('Berkas fisik dokumen tidak ditemukan di server.', 404, 'FILE_NOT_FOUND');
+        }
+
+        return Storage::disk('local')->response(
+            $dokumen->file_path,
+            $dokumen->original_filename,
+            ['Content-Disposition' => 'inline; filename="' . addslashes($dokumen->original_filename) . '"']
+        );
     }
 }

@@ -194,6 +194,13 @@ class PersonelController extends Controller
 
     public function importPreview(Request $request): JsonResponse
     {
+        $user = $request->user();
+
+        // Otorisasi: Hanya Admin SDM dan Superadmin yang berhak mengimpor data personel
+        if (!$user->hasAnyRole(['superadmin', 'admin_sdm'])) {
+            return $this->errorResponse('Hanya staf Bagian SDM yang berwenang mengunggah data personel.', 403, 'FORBIDDEN_ACCESS');
+        }
+
         $request->validate([
             'file' => ['required', 'file', 'max:10240'],
         ]);

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\KalkulasiController;
 use App\Http\Controllers\Api\MasterDataController;
 use App\Http\Controllers\Api\NotifikasiController;
@@ -29,6 +30,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
 
+        // Dashboard Ringkasan (KPI & Metrik Antarmuka)
+        Route::get('/dashboard/summary', [DashboardController::class, 'summary']);
+
         // 2. Master Data
         Route::get('/master/pangkat', [MasterDataController::class, 'pangkat']);
         Route::get('/master/mddp-rules', [MasterDataController::class, 'mddpRules']);
@@ -46,12 +50,15 @@ Route::prefix('v1')->group(function () {
         Route::get('/kalkulasi/jadwal', [KalkulasiController::class, 'jadwal']);
 
         // 5. Pengajuan Data Mandiri (Kejuruan & Gelar)
+        Route::get('/pengajuan-data', [PengajuanDataController::class, 'index']);
+        Route::get('/pengajuan-data/{id}/file', [PengajuanDataController::class, 'downloadLampiran']);
         Route::post('/pengajuan-data', [PengajuanDataController::class, 'store']);
         Route::post('/pengajuan-data/{id}/review', [PengajuanDataController::class, 'review']);
 
         // 6. Usulan Kenaikan Pangkat & Cetak PDF Dinas
         Route::get('/usulan-kp', [UsulanKpController::class, 'index']);
         Route::get('/usulan-kp/{id}', [UsulanKpController::class, 'show']);
+        Route::get('/usulan-kp/dokumen/{dokumenId}/file', [UsulanKpController::class, 'viewDokumen']);
         Route::post('/usulan-kp', [UsulanKpController::class, 'store']);
         Route::post('/usulan-kp/{id}/dokumen', [UsulanKpController::class, 'uploadDokumen']);
         Route::patch('/usulan-kp/{id}/status', [UsulanKpController::class, 'updateStatus']);

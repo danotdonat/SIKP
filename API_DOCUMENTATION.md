@@ -75,6 +75,94 @@ X-Request-Id: <uuid-v4-opsional-untuk-audit-trace>
 
 ---
 
+### MODUL 0: DASHBOARD & RINGKASAN METRIK (`/dashboard`)
+
+#### 0.1 Ringkasan Eksekutif KPI & Metrik Antarmuka
+* **Endpoint**: `GET /dashboard/summary`
+* **Akses**: Semua Pengguna Terotentikasi (Konten respons disesuaikan otomatis berbasis Peran/Role)
+* **Deskripsi**: Menyediakan data ringkasan KPI agregat untuk widget halaman muka aplikasi, mengeliminasi kebutuhan komputasi manual di sisi frontend SPA.
+* **Respons Sukses - Role Admin SDM / Superadmin / Pimpinan (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "message": "Ringkasan dashboard staf SDM berhasil dimuat",
+    "data": {
+      "role": "admin_sdm",
+      "ringkasan": {
+        "total_personel_aktif": 1250,
+        "personel_siap_diusulkan": 45,
+        "usulan_menunggu_verifikasi": 12,
+        "pengajuan_data_menunggu": 6
+      },
+      "usulan_status_breakdown": {
+        "draft": 8,
+        "diajukan": 12,
+        "diperiksa_sdm": 5,
+        "perlu_perbaikan": 2,
+        "diteruskan": 18,
+        "selesai": 95,
+        "ditolak": 1
+      },
+      "jadwal_siap_diusulkan": [
+        {
+          "personel_id": 14,
+          "nrp": "95010234",
+          "nama": "Budi Santoso",
+          "satuan_kerja": "Satuan Lalu Lintas",
+          "pangkat_saat_ini": "Bripda",
+          "pangkat_tujuan": "Briptu",
+          "batas_pengajuan": "2026-11-30",
+          "sisa_hari": 32
+        }
+      ],
+      "aktivitas_terbaru": [
+        {
+          "id": 105,
+          "user_nrp": "95010234",
+          "action": "CREATE",
+          "table_name": "kejuruan",
+          "created_at": "2026-10-29T10:15:00+07:00"
+        }
+      ]
+    }
+  }
+  ```
+* **Respons Sukses - Role Personel (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "message": "Ringkasan portal personel berhasil dimuat",
+    "data": {
+      "role": "personel",
+      "personel": {
+        "id": 14,
+        "nrp": "95010234",
+        "nama": "Budi Santoso",
+        "pangkat": "Bripda",
+        "satuan_kerja": "Satuan Lalu Lintas"
+      },
+      "jadwal_kp": {
+        "pangkat_tujuan": "Briptu",
+        "periode_jatuh_tempo": "2027-P1",
+        "tgl_jatuh_tempo": "2027-01-01",
+        "batas_pengajuan": "2026-11-30",
+        "sisa_hari_pengajuan": 32,
+        "status_kelayakan": "SIAP_DIUSULKAN"
+      },
+      "usulan_aktif": {
+        "id": 5,
+        "status": "DIAJUKAN",
+        "nomor_surat": "B/102/X/KEP./2026/Bag SDM",
+        "tgl_pengajuan": "2026-10-20 09:30",
+        "catatan_sdm": null
+      },
+      "pengajuan_mandiri_menunggu": 1
+    }
+  }
+  ```
+
+---
+
 ### MODUL 1: AUTENTIKASI & SESI (`/auth`)
 
 #### 1.1 Login Pengguna
@@ -419,7 +507,61 @@ X-Request-Id: <uuid-v4-opsional-untuk-audit-trace>
 
 ### MODUL 5: PENGAJUAN DATA MANDIRI (IJAZAH / DIKJUR) (`/pengajuan-data`)
 
-#### 5.1 Personel Mengajukan Ijazah / Dikjur Baru
+#### 5.1 Menampilkan Daftar Pengajuan Data Mandiri
+* **Endpoint**: `GET /pengajuan-data`
+* **Akses**: Semua Pengguna Terotentikasi
+* **Query Parameters (Opsional)**:
+  * `status`: Filter status (`DIAJUKAN`, `DISETUJUI`, `DITOLAK`)
+  * `jenis`: Filter jenis (`KEJURUAN`, `PENDIDIKAN`)
+  * `search`: Pencarian nama kegiatan, gelar, institusi, nama personel, atau NRP
+  * `page`: Nomor halaman (default: `1`)
+  * `per_page`: Jumlah data per halaman (default: `20`, max: `100`)
+* **Isolasi RBAC**:
+  * Role `personel` hanya menerima riwayat pengajuan miliknya sendiri.
+  * Role `admin_sdm`, `superadmin`, dan `pimpinan` melihat antrean global seluruh anggota Polres Malang.
+* **Respons Sukses (200 OK)**:
+  ```json
+  {
+    "success": true,
+    "message": "Daftar pengajuan data berhasil dimuat",
+    "data": [
+      {
+        "id": 12,
+        "jenis": "KEJURUAN",
+        "personel": {
+          "id": 14,
+          "nrp": "95010234",
+          "nama_lengkap": "Budi Santoso",
+          "satuan_kerja": "Satuan Lalu Lintas"
+        },
+        "judul": "Dikjur Lantas Penindakan",
+        "institusi_penyelenggara": "Pusdik Lantas Polri",
+        "tanggal_kelulusan": "2024-05-10",
+        "has_lampiran": true,
+        "lampiran_url": "http://localhost:8000/api/v1/pengajuan-data/12/file",
+        "status": "DIAJUKAN",
+        "catatan_verifikasi": null,
+        "verified_by": null,
+        "verified_at": null,
+        "created_at": "2026-10-25T08:30:00Z"
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "per_page": 20,
+      "total": 1,
+      "total_pages": 1
+    }
+  }
+  ```
+
+#### 5.2 Mengunduh / Preview Lampiran Berkas Pengajuan
+* **Endpoint**: `GET /pengajuan-data/{id}/file`
+* **Akses**: Pemilik Pengajuan ATAU Staf SDM / Superadmin / Pimpinan
+* **Deskripsi**: Menyajikan berkas PDF atau gambar lampiran ijazah / sertifikat dikjur secara aman (*inline streaming*). Akses anggota lain otomatis ditolak dengan status **403 Forbidden (`FORBIDDEN_ACCESS`)**.
+* **Respons Sukses (200 OK)**: File stream (MIME: `application/pdf`, `image/jpeg`, dsb) dengan header `Content-Disposition: inline`.
+
+#### 5.3 Personel Mengajukan Ijazah / Dikjur Baru
 * **Endpoint**: `POST /pengajuan-data`
 * **Akses**: Personel
 * **Format Body**: `multipart/form-data`
@@ -441,7 +583,7 @@ X-Request-Id: <uuid-v4-opsional-untuk-audit-trace>
   }
   ```
 
-#### 5.2 SDM Memverifikasi Pengajuan Data
+#### 5.4 SDM Memverifikasi Pengajuan Data
 * **Endpoint**: `POST /pengajuan-data/{id}/review`
 * **Akses**: Admin SDM
 * **Request Body**:
@@ -643,6 +785,12 @@ X-Request-Id: <uuid-v4-opsional-untuk-audit-trace>
 * **Respons**: Stream file PDF (`application/pdf`, attachment: `Surat_Usulan_KP_95010234.pdf`)
 * **Format**: Dokumen resmi dinas standar A4 ber-kop Kepolisian Resor Malang (Bagian SDM).
 
+#### 6.7 Preview Berkas Fisik Persyaratan Usulan
+* **Endpoint**: `GET /usulan-kp/dokumen/{dokumenId}/file`
+* **Akses**: Pemilik Usulan ATAU Staf SDM / Superadmin / Pimpinan
+* **Deskripsi**: Menyajikan berkas PDF atau gambar persyaratan usulan (SMK, SKHP, SK Pangkat Terakhir, dll) secara aman (*inline streaming*). Akses anggota lain otomatis ditolak dengan status **403 Forbidden (`FORBIDDEN_ACCESS`)**.
+* **Respons Sukses (200 OK)**: File stream (MIME: `application/pdf`, `image/jpeg`, dsb) dengan header `Content-Disposition: inline`.
+
 ---
 
 ### MODUL 7: NOTIFIKASI & LOG DISPATCH (`/notifikasi`)
@@ -692,7 +840,7 @@ X-Request-Id: <uuid-v4-opsional-untuk-audit-trace>
 
 #### 8.1 Rekam Jejak Forensik Mutasi Data
 * **Endpoint**: `GET /audit-logs`
-* **Akses**: Superadmin TIK saja
+* **Akses**: Superadmin TIK & Admin SDM (Personel biasa ditolak `403 Forbidden`)
 * **Query Parameters**:
   * `user_id` (string)
   * `table_name` (string)

@@ -45,9 +45,46 @@
       "key": "usulan_id",
       "value": "1",
       "type": "string"
+    },
+    {
+      "key": "dokumen_id",
+      "value": "1",
+      "type": "string"
     }
   ],
   "item": [
+    {
+      "name": "00 - Dashboard & Ringkasan Metrik",
+      "item": [
+        {
+          "name": "0.1 Get Dashboard Summary (KPI & Metrik Antarmuka)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dashboard/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dashboard",
+                "summary"
+              ]
+            },
+            "description": "Mengambil data metrik KPI dan ringkasan dinamis antarmuka. Payload respons disesuaikan otomatis dengan peran pengguna (Staf SDM/Pimpinan vs Personel)."
+          }
+        }
+      ]
+    },
     {
       "name": "01 - Autentikasi",
       "item": [
@@ -632,7 +669,106 @@
       "name": "05 - Pengajuan Data Mandiri",
       "item": [
         {
-          "name": "5.1 Kirim Pengajuan Kejuruan/Gelar Baru",
+          "name": "5.1 Get Daftar Pengajuan Data Mandiri",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.data && jsonData.data.length > 0) {",
+                  "        pm.collectionVariables.set(\"pengajuan_id\", jsonData.data[0].id.toString());",
+                  "        console.log(\"pengajuan_id disinkronkan:\", jsonData.data[0].id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pengajuan-data?page=1&per_page=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengajuan-data"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "20"
+                },
+                {
+                  "key": "status",
+                  "value": "DIAJUKAN",
+                  "disabled": true
+                },
+                {
+                  "key": "jenis",
+                  "value": "KEJURUAN",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Menampilkan daftar pengajuan ijazah dan dikjur mandiri. Personel biasa hanya melihat pengajuan miliknya, staf SDM melihat seluruh antrean Polres."
+          }
+        },
+        {
+          "name": "5.2 Unduh / Preview Lampiran Berkas Pengajuan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pengajuan-data/{{pengajuan_id}}/file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pengajuan-data",
+                "{{pengajuan_id}}",
+                "file"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "KEJURUAN",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Menyajikan berkas lampiran ijazah / sertifikat dikjur secara aman via inline streaming (PDF/Gambar). Dilindungi verifikasi otorisasi pemilik atau staf SDM."
+          }
+        },
+        {
+          "name": "5.3 Kirim Pengajuan Kejuruan/Gelar Baru",
           "request": {
             "method": "POST",
             "header": [
@@ -706,7 +842,7 @@
           ]
         },
         {
-          "name": "5.2 SDM Review & Persetujuan Pengajuan",
+          "name": "5.4 SDM Review & Persetujuan Pengajuan",
           "request": {
             "method": "POST",
             "header": [
@@ -844,7 +980,24 @@
               ],
               "description": "Pilih berkas fisik .pdf/.jpg/.png nyata sebelum mencentang field file. ID usulan mengacu pada {{usulan_id}} dinamis."
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201 || pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.data && jsonData.data.id) {",
+                  "        pm.collectionVariables.set(\"dokumen_id\", jsonData.data.id.toString());",
+                  "        console.log(\"dokumen_id disinkronkan:\", jsonData.data.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
         },
         {
           "name": "6.3 Daftar Usulan Kenaikan Pangkat",
@@ -988,6 +1141,31 @@
               "description": "Menghasilkan stream PDF resmi dinas surat rekomendasi usulan kenaikan pangkat. Mengembalikan HTTP 404 jika {{usulan_id}} tidak ditemukan."
             }
           }
+        },
+        {
+          "name": "6.7 Preview Berkas Fisik Persyaratan Usulan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{sanctum_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usulan-kp/dokumen/{{dokumen_id}}/file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usulan-kp",
+                "dokumen",
+                "{{dokumen_id}}",
+                "file"
+              ]
+            },
+            "description": "Menyajikan berkas fisik lampiran berkas usulan (SMK, SKHP, SK Pangkat Terakhir, dll) secara inline streaming. Dilindungi verifikasi otorisasi pemilik atau staf SDM."
+          }
         }
       ]
     },
@@ -1052,7 +1230,7 @@
       "name": "08 - Audit Trail",
       "item": [
         {
-          "name": "8.1 Get Audit Logs (Superadmin TIK)",
+          "name": "8.1 Get Audit Logs (Superadmin TIK & Admin SDM)",
           "request": {
             "method": "GET",
             "header": [
@@ -1083,7 +1261,8 @@
                   "value": "20"
                 }
               ]
-            }
+            },
+            "description": "Mengambil rekaman jejak forensik audit trail mutasi data. Terproteksi RBAC: hanya Superadmin TIK dan Staf SDM yang diizinkan (Role personel ditolak 403)."
           }
         }
       ]

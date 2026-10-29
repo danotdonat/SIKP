@@ -14,6 +14,13 @@ class AuditLogController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $user = $request->user();
+
+        // Otorisasi: Hanya staf Administrator dan SDM yang berhak mengakses jejak audit sistem
+        if (!$user->hasAnyRole(['superadmin', 'admin_sdm'])) {
+            return $this->errorResponse('Hanya staf Bagian SDM dan Superadmin yang berwenang mengakses jejak audit.', 403, 'FORBIDDEN_ACCESS');
+        }
+
         $query = AuditLog::orderBy('created_at', 'desc');
 
         if ($action = $request->input('action')) {
