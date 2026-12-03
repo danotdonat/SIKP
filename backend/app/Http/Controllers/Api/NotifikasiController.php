@@ -22,9 +22,9 @@ class NotifikasiController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        if ($notifikasi->isEmpty() && $personel) {
+        $jadwal = $personel?->jadwalKp;
+        if ($notifikasi->isEmpty() && $jadwal && $jadwal->status_kelayakan !== 'MENTOK_JENJANG') {
             // Berikan pengingat dinamis berdasarkan jadwal jika belum ada log statis
-            $jadwal = $personel->jadwalKp;
             $notifikasi = collect([
                 [
                     'id' => 1,
@@ -47,24 +47,22 @@ class NotifikasiController extends Controller
             return $this->errorResponse('Hanya staf Bagian SDM yang berwenang melihat log notifikasi WhatsApp.', 403, 'FORBIDDEN_ACCESS');
         }
 
+        // Bentuk respons mengikuti kontrak API_DOCUMENTATION (7.2). Tidak lagi mengembalikan
+        // data contoh palsu bila kosong, agar SDM tidak salah membaca status pengiriman.
         $logs = NotifikasiLog::with('personel')
             ->where('saluran', 'WHATSAPP')
             ->orderBy('created_at', 'desc')
-            ->get();
-
-        if ($logs->isEmpty()) {
-            $logs = collect([
-                [
-                    'id' => 101,
-                    'personel_nama' => 'Budi Prasetyo, S.H.',
-                    'no_wa' => '081234567890',
-                    'pesan_terkirim' => 'Halo Rekan Budi, ada pengingat administrasi kepangkatan di SIKP Polres. Silakan login via Tailscale.',
-                    'status_kirim' => 'TERKIRIM',
-                    'sent_at' => now()->subHours(2)->toIso8601String(),
-                    'error_reason' => null,
-                ],
+            ->limit(500)
+            ->get()
+            ->map(fn (NotifikasiLog $log) => [
+                'id' => $log->id,
+                'personel_nama' => $log->personel?->nama_lengkap,
+                'no_wa' => $log->no_wa,
+                'pesan_terkirim' => $log->pesan,
+                'status_kirim' => $log->status,
+                'sent_at' => ($log->sent_at ?? $log->created_at)?->toIso8601String(),
+                'error_reason' => $log->error_reason,
             ]);
-        }
 
         return $this->successResponse($logs, 'Log notifikasi WhatsApp berhasil dimuat');
     }

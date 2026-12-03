@@ -866,3 +866,19 @@ X-Request-Id: <uuid-v4-opsional-untuk-audit-trace>
     "meta": { "page": 1, "per_page": 20, "total": 1 }
   }
   ```
+
+---
+
+## 3. Perubahan Kontrak v1 (2026-12-02, aditif & kompatibel mundur)
+
+| Endpoint | Perubahan |
+|---|---|
+| `POST /pengajuan-data/{id}/review` | Field opsional `jenis` (`KEJURUAN` / `PENDIDIKAN`) untuk membedakan ID dari dua tabel. `catatan` wajib bila `action=REJECT`. |
+| `GET /pengajuan-data/{id}/file` | Query opsional `?jenis=KEJURUAN|PENDIDIKAN`. `lampiran_url` di daftar pengajuan sudah menyertakannya. |
+| `POST /usulan-kp` | Field opsional `personel_id` (khusus Admin SDM/Superadmin, FR-75). Personel di pangkat maksimal jenjang ditolak `422 NOT_ELIGIBLE`. |
+| `POST /usulan-kp/{id}/dokumen` | `422 DOCUMENT_LOCKED` bila personel mengubah dokumen di luar status `DRAFT`/`PERLU_PERBAIKAN`, atau siapa pun setelah `SELESAI`/`DITOLAK`. |
+| `PATCH /usulan-kp/{id}/status` | Transisi wajib mengikuti state machine: DRAFT→DIAJUKAN; DIAJUKAN→DIPERIKSA_SDM/PERLU_PERBAIKAN/DITOLAK; DIPERIKSA_SDM→DITERUSKAN/PERLU_PERBAIKAN/DITOLAK; PERLU_PERBAIKAN→DIAJUKAN/DITOLAK; DITERUSKAN→SELESAI/DITOLAK. Pelanggaran: `422 INVALID_STATUS_TRANSITION`. Ke DIAJUKAN butuh 3 dokumen wajib (`422 DOCUMENTS_INCOMPLETE`). `DITOLAK` wajib catatan. Field opsional `no_sk` dan `tmt_pangkat` (YYYY-MM-DD) untuk status SELESAI. |
+| `POST /personel/import-excel/preview` | Memindai berkas nyata (`.csv` / `.xlsx`). Kolom wajib: `nrp, nama_lengkap, kode_pangkat, tmt_pangkat`; opsional `tgl_lahir, jk, kode_satuan_kerja, jabatan, no_wa`. Berkas tidak terbaca/kolom kurang: `422 IMPORT_FILE_INVALID`. |
+| `GET /audit-logs` | Filter `user_id`, `tgl_mulai`, `tgl_selesai` kini diterapkan. |
+| `GET /notifikasi/logs` | Bentuk item sesuai 7.2; daftar kosong bila belum ada log (tidak ada data contoh). |
+

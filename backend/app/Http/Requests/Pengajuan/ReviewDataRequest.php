@@ -10,7 +10,8 @@ class ReviewDataRequest extends BaseApiRequest
     {
         return [
             'action' => ['required', 'in:APPROVE,REJECT'],
-            'catatan' => ['nullable', 'string', 'max:500'],
+            'catatan' => ['nullable', 'string', 'max:500', 'required_if:action,REJECT'],
+            'jenis' => ['nullable', 'in:KEJURUAN,PENDIDIKAN,GELAR_PENDIDIKAN'],
         ];
     }
 
@@ -19,6 +20,8 @@ class ReviewDataRequest extends BaseApiRequest
         return [
             'action.required' => 'Aksi verifikasi wajib ditentukan (APPROVE atau REJECT).',
             'action.in' => 'Aksi hanya boleh APPROVE atau REJECT.',
+            'catatan.required_if' => 'Alasan penolakan wajib diisi.',
+            'jenis.in' => 'Jenis pengajuan tidak valid.',
         ];
     }
 }

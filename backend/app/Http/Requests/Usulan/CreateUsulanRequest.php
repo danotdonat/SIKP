@@ -10,6 +10,16 @@ class CreateUsulanRequest extends BaseApiRequest
     {
         return [
             'catatan_pemohon' => ['nullable', 'string', 'max:500'],
+            // FR-75: Admin SDM dapat membuat usulan atas nama personel tertentu.
+            'personel_id' => ['nullable', 'integer', 'exists:personel,id'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'catatan_pemohon.max' => 'Catatan pemohon maksimal 500 karakter.',
+            'personel_id.exists' => 'Personel yang dipilih tidak terdaftar.',
         ];
     }
 }

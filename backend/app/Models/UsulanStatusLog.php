@@ -39,4 +39,13 @@ class UsulanStatusLog extends Model
     {
         return $this->belongsTo(User::class, 'diubah_oleh');
     }
+
+    /**
+     * Alias relasi pengubah status yang dipakai endpoint detail usulan (status_logs.user).
+     * Hanya kolom identitas dasar yang dimuat agar data akun lain tidak ikut terekspos.
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'diubah_oleh')->select(['id', 'name', 'nrp']);
+    }
 }

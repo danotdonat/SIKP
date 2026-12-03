@@ -31,6 +31,19 @@ class AuditLogController extends Controller
             $query->where('table_name', $tableName);
         }
 
+        if ($userId = $request->input('user_id')) {
+            $query->where('user_id', (int) $userId);
+        }
+
+        // Rentang tanggal untuk penelusuran forensik (FR-83)
+        if ($mulai = $request->input('tgl_mulai')) {
+            $query->whereDate('created_at', '>=', $mulai);
+        }
+
+        if ($selesai = $request->input('tgl_selesai')) {
+            $query->whereDate('created_at', '<=', $selesai);
+        }
+
         $perPage = min((int) $request->input('per_page', 20), 100);
         $paginated = $query->paginate($perPage);
 

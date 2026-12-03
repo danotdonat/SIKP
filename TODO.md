@@ -104,14 +104,14 @@
 ### Modul 6: Frontend Single Page Application (UI/UX)
 | ID | Deskripsi Task | PIC | Prioritas | Status | Target | Catatan / Output |
 |---|---|---|---|---|---|---|
-| FE-01 | Inisialisasi React 19 + Vite TS, Routing, Tailwind CSS, & Axios Client | Zein | P0 | `[ ]` To Do | M2 | Interceptor bearer token |
-| FE-02 | Halaman Autentikasi (Login, Remember Me, Modal Ganti Password Awal) | Zein | P0 | `[ ]` To Do | M2 | Validasi Zod form |
-| FE-03 | **Portal Anggota (Mobile First)**: Status Kepangkatan & Hitung Mundur KP | Zein | P0 | `[ ]` To Do | M3 | UI ringkas & mudah dipahami |
-| FE-04 | Form Pengajuan Gelar/Dikjur Mandiri & Upload Lampiran Berkas | Zein | P0 | `[ ]` To Do | M5 | Pratinjau berkas & progres |
-| FE-05 | Formulir Pengajuan Usulan KP & Pelacak Status Real-time (Tracking Bar) | Zein | P0 | `[ ]` To Do | M7 | Status visual interaktif |
-| FE-06 | **Dashboard SDM**: Widget KPI, Tabel Filter Jatuh Tempo & Export Excel | Zein | P0 | `[ ]` To Do | M6 | Filter periode, satuan, pangkat |
-| FE-07 | Modal Review Berkas SDM & Tombol Download Surat Usulan PDF | Zein | P1 | `[ ]` To Do | M7 | Fast verification workflow |
-| FE-08 | **Panel TIK**: User & Role Management, Editor Master MDDP, Log Viewer | Zein | P1 | `[ ]` To Do | M8 | Konfigurasi sistem dinamis |
+| FE-01 | Inisialisasi **Vue 3** + Vite TS + PWA, Router, Pinia, & klien fetch API | Zein | P0 | `[x]` Done | M2 | `frontend/src/api/http.ts`: Bearer token, X-Request-Id, auto-logout 401 |
+| FE-02 | Halaman Autentikasi (Login, Remember Me, Modal Ganti Password Awal) | Zein | P0 | `[x]` Done | M2 | Zod; guard wajib ganti sandi (FR-04) |
+| FE-03 | **Portal Anggota (Mobile First)**: Status Kepangkatan & Hitung Mundur KP | Zein | P0 | `[x]` Done | M3 | Dashboard personel + profil & ubah biodata |
+| FE-04 | Form Pengajuan Gelar/Dikjur Mandiri & Upload Lampiran Berkas | Zein | P0 | `[x]` Done | M5 | Validasi 5 MB PDF/JPG/PNG, kamera ponsel |
+| FE-05 | Formulir Pengajuan Usulan KP & Pelacak Status Real-time (Tracking Bar) | Zein | P0 | `[x]` Done | M7 | Unggah 3 dokumen wajib, tracker, riwayat status |
+| FE-06 | **Dashboard SDM**: Widget KPI, Tabel Filter Jatuh Tempo & Export Excel | Zein | P0 | `[x]` Done | M6 | Filter periode/satuan/pangkat/urgensi, ekspor CSV |
+| FE-07 | Modal Review Berkas SDM & Tombol Download Surat Usulan PDF | Zein | P1 | `[x]` Done | M7 | Review pengajuan, transisi status usulan, unduh PDF |
+| FE-08 | **Panel TIK**: User & Role Management, Editor Master MDDP, Log Viewer | Zein | P1 | `[/]` In Progress | M8 | Viewer audit, log WA, master data (baca) selesai; manajemen user & editor MDDP menunggu endpoint API |
 
 ---
 
@@ -126,6 +126,14 @@
 ---
 
 ## 📝 Catatan Perkembangan & Riwayat Keputusan (Memory Log)
+
+* **2026-12-02 (Frontend Vue PWA & Hardening Alur Bisnis)**:
+  * Atas permintaan pemilik proyek, frontend dibangun dengan **Vue 3 + Vite + TypeScript + PWA** (menggantikan rencana React). Lokasi: `/frontend`, panduan di `frontend/README.md`.
+  * Service worker hanya meng-cache cangkang aplikasi; respons `/api/*` NetworkOnly agar data personel tidak tertinggal di perangkat.
+  * Backend: state machine usulan KP ditegakkan (`UsulanKpController::TRANSISI_STATUS`), usulan hanya bisa DIAJUKAN bila 3 dokumen wajib lengkap, dokumen terkunci setelah diajukan, SDM dapat membuat usulan atas nama personel (FR-75), SELESAI menerima `no_sk` & `tmt_pangkat`.
+  * Backend: review/lampiran pengajuan menerima `jenis` untuk membedakan ID kejuruan vs pendidikan; penolakan wajib catatan.
+  * Backend: `import-excel/preview` kini benar-benar memindai CSV/XLSX (`PersonelImportService`), audit log mendukung filter `user_id`, `tgl_mulai`, `tgl_selesai`, log WA tidak lagi mengembalikan data contoh palsu.
+  * Bug diperbaiki: `GET /usulan-kp/{id}` error 500 karena relasi `statusLogs.user` tidak ada.
 
 * **2026-10-13 (Penyelarasan Arsitektur & Perencanaan Awal)**:
   * Tim sepakat menggunakan arsitektur **Monorepo** (`/backend`, `/frontend`, `/docker`, `/docs`).

@@ -12,6 +12,9 @@ class UpdateStatusUsulanRequest extends BaseApiRequest
             'status' => ['required', 'in:DRAFT,DIAJUKAN,DIPERIKSA_SDM,PERLU_PERBAIKAN,DITERUSKAN,SELESAI,DITOLAK'],
             'nomor_surat_usulan' => ['nullable', 'string', 'max:150'],
             'catatan' => ['nullable', 'string', 'max:500'],
+            // Dipakai saat status SELESAI: nomor SK & TMT pangkat baru dicatat ke riwayat pangkat.
+            'no_sk' => ['nullable', 'string', 'max:150'],
+            'tmt_pangkat' => ['nullable', 'date_format:Y-m-d'],
         ];
     }
 
@@ -20,6 +23,7 @@ class UpdateStatusUsulanRequest extends BaseApiRequest
         return [
             'status.required' => 'Status usulan wajib dipilih.',
             'status.in' => 'Status usulan tidak valid.',
+            'tmt_pangkat.date_format' => 'Format TMT pangkat harus YYYY-MM-DD.',
         ];
     }
 }

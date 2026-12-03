@@ -31,6 +31,30 @@ class UsulanKpController extends Controller
     ) {}
 
     /**
+     * Dokumen persyaratan wajib sebelum usulan boleh diajukan ke SDM (FR-71).
+     */
+    public const DOKUMEN_WAJIB = [
+        'doc-sk-terakhir' => 'Salinan SK Pangkat Terakhir',
+        'doc-smk' => 'Lembar Penilaian Kinerja (SMK) Periode Berjalan',
+        'doc-skhp' => 'Surat Keterangan Hasil Penelitian (SKHP) Propam',
+    ];
+
+    /**
+     * State machine usulan KP (FR-72). Transisi di luar peta ini ditolak agar status tidak
+     * bisa melompat (misal DRAFT langsung SELESAI) dan agar efek samping SELESAI
+     * (riwayat pangkat baru + one-time reduction) tidak terjadi dua kali.
+     */
+    public const TRANSISI_STATUS = [
+        'DRAFT' => ['DIAJUKAN'],
+        'DIAJUKAN' => ['DIPERIKSA_SDM', 'PERLU_PERBAIKAN', 'DITOLAK'],
+        'DIPERIKSA_SDM' => ['DITERUSKAN', 'PERLU_PERBAIKAN', 'DITOLAK'],
+        'PERLU_PERBAIKAN' => ['DIAJUKAN', 'DITOLAK'],
+        'DITERUSKAN' => ['SELESAI', 'DITOLAK'],
+        'SELESAI' => [],
+        'DITOLAK' => [],
+    ];
+
+    /**
      * Menampilkan daftar usulan kenaikan pangkat.
      * Personel hanya melihat miliknya; SDM/Pimpinan dapat memfilter seluruh usulan.
      */
@@ -117,8 +141,25 @@ class UsulanKpController extends Controller
         $user = $request->user();
         $personel = $user->personel;
 
+        // FR-75: Admin SDM boleh membuat usulan atas nama personel yang tidak bisa mengakses sistem.
+        if ($request->filled('personel_id')) {
+            $isSelf = $personel && (int) $request->personel_id === $personel->id;
+            if (!$isSelf && !$user->hasAnyRole(['superadmin', 'admin_sdm'])) {
+                return $this->errorResponse('Anda tidak berhak membuat usulan atas nama personel lain.', 403, 'FORBIDDEN_ACTION');
+            }
+            $personel = Personel::find($request->personel_id);
+        }
+
         if (!$personel) {
             return $this->errorResponse('Akun Anda belum terhubung dengan data personel.', 404, 'PERSONEL_NOT_FOUND');
+        }
+
+        if ($personel->jadwalKp?->status_kelayakan === 'MENTOK_JENJANG') {
+            return $this->errorResponse(
+                'Pangkat saat ini sudah batas jenjang. Kenaikan berikutnya memerlukan seleksi Dikbang, bukan usulan reguler.',
+                422,
+                'NOT_ELIGIBLE'
+            );
         }
 
         $jadwal = $personel->jadwalKp;
@@ -148,7 +189,9 @@ class UsulanKpController extends Controller
             'status_sebelumnya' => null,
             'status_baru' => 'DRAFT',
             'diubah_oleh' => $user->id,
-            'catatan' => 'Pembuatan draf usulan kenaikan pangkat oleh personel',
+            'catatan' => $personel->user_id === $user->id
+                ? 'Pembuatan draf usulan kenaikan pangkat oleh personel'
+                : "Pembuatan draf usulan atas nama personel oleh {$user->name}",
             'created_at' => now(),
         ]);
 
@@ -168,11 +211,9 @@ class UsulanKpController extends Controller
             'usulan_id' => $usulan->id,
             'status' => 'DRAFT',
             'pangkat_tujuan' => $jadwal?->pangkatTujuan?->nama ?? 'Pangkat Berikutnya',
-            'daftar_dokumen_wajib' => [
-                ['kode' => 'doc-sk-terakhir', 'nama' => 'Salinan SK Pangkat Terakhir', 'terunggah' => false],
-                ['kode' => 'doc-smk', 'nama' => 'Lembar Penilaian Kinerja (SMK) Periode Berjalan', 'terunggah' => false],
-                ['kode' => 'doc-skhp', 'nama' => 'Surat Keterangan Hasil Penelitian (SKHP) Propam', 'terunggah' => false],
-            ],
+            'daftar_dokumen_wajib' => collect(self::DOKUMEN_WAJIB)
+                ->map(fn ($nama, $kode) => ['kode' => $kode, 'nama' => $nama, 'terunggah' => false])
+                ->values(),
         ], 'Draft usulan kenaikan pangkat berhasil dibuat', 201);
     }
 
@@ -189,22 +230,29 @@ class UsulanKpController extends Controller
         }
 
         // Otorisasi: Hanya pemilik usulan atau Admin SDM
-        if (!$user->hasAnyRole(['superadmin', 'admin_sdm'])) {
+        $isSdm = $user->hasAnyRole(['superadmin', 'admin_sdm']);
+        if (!$isSdm) {
             if ($usulan->personel_id !== $user->personel?->id) {
                 return $this->errorResponse('Anda tidak berhak mengunggah dokumen pada usulan ini.', 403, 'FORBIDDEN_ACCESS');
             }
+        }
+
+        // Berkas dikunci setelah diajukan agar yang diperiksa SDM tidak berubah diam-diam.
+        // Personel hanya boleh mengubah dokumen saat DRAFT atau PERLU_PERBAIKAN.
+        if (in_array($usulan->status, ['SELESAI', 'DITOLAK'], true)
+            || (!$isSdm && !in_array($usulan->status, ['DRAFT', 'PERLU_PERBAIKAN'], true))) {
+            return $this->errorResponse(
+                "Dokumen tidak dapat diubah karena usulan berstatus {$usulan->status}.",
+                422,
+                'DOCUMENT_LOCKED'
+            );
         }
 
         $kode = $request->jenis_dokumen_kode ?? $request->jenis_dokumen_id ?? 'doc-umum';
         $namaDokumen = $request->nama_dokumen;
 
         if (empty($namaDokumen)) {
-            $namaDokumen = match ($kode) {
-                'doc-sk-terakhir' => 'Salinan SK Pangkat Terakhir',
-                'doc-smk' => 'Lembar Penilaian Kinerja (SMK)',
-                'doc-skhp' => 'Surat Keterangan Hasil Penelitian (SKHP) Propam',
-                default => 'Dokumen Lampiran Usulan',
-            };
+            $namaDokumen = self::DOKUMEN_WAJIB[$kode] ?? 'Dokumen Lampiran Usulan';
         }
 
         $file = $request->file('file');
@@ -260,79 +308,105 @@ class UsulanKpController extends Controller
         $newStatus = $request->status;
 
         // Otorisasi transisi status:
-        // Personel hanya boleh mengajukan berkas miliknya sendiri (DRAFT -> DIAJUKAN)
+        // Personel hanya boleh mengajukan berkas miliknya sendiri (DRAFT/PERLU_PERBAIKAN -> DIAJUKAN)
         // SDM / Superadmin berwenang memvalidasi dan memproses tahapan berikutnya
         if (!$user->hasAnyRole(['superadmin', 'admin_sdm'])) {
             if ($usulan->personel_id !== $user->personel?->id) {
                 return $this->errorResponse('Anda tidak berhak memperbarui status usulan ini.', 403, 'FORBIDDEN_ACCESS');
             }
 
-            if (!in_array($newStatus, ['DIAJUKAN', 'DRAFT'])) {
+            if ($newStatus !== 'DIAJUKAN') {
                 return $this->errorResponse('Personel hanya berhak mengajukan draf usulan (status: DIAJUKAN).', 403, 'FORBIDDEN_ACTION');
             }
         }
 
+        // Validasi state machine
+        $allowed = self::TRANSISI_STATUS[$oldStatus] ?? [];
+        if (!in_array($newStatus, $allowed, true)) {
+            $daftar = $allowed ? implode(', ', $allowed) : 'tidak ada (status final)';
+            return $this->errorResponse(
+                "Perubahan status dari {$oldStatus} ke {$newStatus} tidak diizinkan. Status berikutnya yang sah: {$daftar}.",
+                422,
+                'INVALID_STATUS_TRANSITION'
+            );
+        }
+
+        // Usulan hanya boleh masuk antrean SDM bila seluruh dokumen wajib sudah lengkap.
+        if ($newStatus === 'DIAJUKAN') {
+            $terunggah = $usulan->dokumen()->pluck('jenis_dokumen_kode')->all();
+            $kurang = array_values(array_diff(array_keys(self::DOKUMEN_WAJIB), $terunggah));
+            if ($kurang) {
+                return $this->errorResponse(
+                    'Dokumen wajib belum lengkap: ' . implode(', ', array_map(fn ($k) => self::DOKUMEN_WAJIB[$k], $kurang)) . '.',
+                    422,
+                    'DOCUMENTS_INCOMPLETE',
+                    ['dokumen_kurang' => $kurang]
+                );
+            }
+        }
+
         // Validasi transisi status
-        if ($newStatus === 'PERLU_PERBAIKAN' && empty($request->catatan)) {
-            return $this->errorResponse('Catatan revisi perbaikan wajib diisi oleh Admin SDM.', 422, 'VALIDATION_ERROR');
+        if (in_array($newStatus, ['PERLU_PERBAIKAN', 'DITOLAK'], true) && empty($request->catatan)) {
+            return $this->errorResponse('Catatan alasan wajib diisi oleh Admin SDM untuk status ini.', 422, 'VALIDATION_ERROR');
         }
 
         if ($newStatus === 'DITERUSKAN' && empty($request->nomor_surat_usulan) && empty($usulan->nomor_surat_usulan)) {
             return $this->errorResponse('Nomor surat usulan dinas wajib diisi saat meneruskan berkas.', 422, 'VALIDATION_ERROR');
         }
 
-        $updateData = [
-            'status' => $newStatus,
-            'nomor_surat_usulan' => $request->nomor_surat_usulan ?? $usulan->nomor_surat_usulan,
-            'catatan_sdm' => $request->catatan ?? $usulan->catatan_sdm,
-        ];
+        DB::transaction(function () use ($usulan, $request, $user, $oldStatus, $newStatus) {
+            $usulan->update([
+                'status' => $newStatus,
+                'nomor_surat_usulan' => $request->nomor_surat_usulan ?? $usulan->nomor_surat_usulan,
+                'catatan_sdm' => $user->hasAnyRole(['superadmin', 'admin_sdm'])
+                    ? ($request->catatan ?? $usulan->catatan_sdm)
+                    : $usulan->catatan_sdm,
+            ]);
 
-        $usulan->update($updateData);
+            // Catat jejak perubahan status di log
+            UsulanStatusLog::create([
+                'usulan_id' => $usulan->id,
+                'status_sebelumnya' => $oldStatus,
+                'status_baru' => $newStatus,
+                'diubah_oleh' => $user->id,
+                'catatan' => $request->catatan,
+                'created_at' => now(),
+            ]);
 
-        // Catat jejak perubahan status di log
-        UsulanStatusLog::create([
-            'usulan_id' => $usulan->id,
-            'status_sebelumnya' => $oldStatus,
-            'status_baru' => $newStatus,
-            'diubah_oleh' => $user->id,
-            'catatan' => $request->catatan,
-            'created_at' => now(),
-        ]);
+            // LOGIKA INVARIAN DOMAIN JIKA STATUS 'SELESAI' (SK PANGKAT BARU TERBIT):
+            // 1. Terapkan aturan One-Time Reduction: tandai used_for_reduction_at pada gelar & dikjur
+            // 2. Tambah riwayat pangkat baru
+            // 3. Rekalkulasi jadwal jatuh tempo untuk jenjang selanjutnya
+            if ($newStatus === 'SELESAI') {
+                $personel = $usulan->personel;
+                if ($personel) {
+                    $personel->kejuruan()
+                        ->where('status', 'DISETUJUI')
+                        ->whereNull('used_for_reduction_at')
+                        ->update(['used_for_reduction_at' => now()]);
 
-        // LOGIKA INVARIAN DOMAIN JIKA STATUS 'SELESAI' (SK PANGKAT BARU TERBIT):
-        // 1. Terapkan aturan One-Time Reduction: tandai used_for_reduction_at pada gelar & dikjur
-        // 2. Tambah riwayat pangkat baru
-        // 3. Rekalkulasi jadwal jatuh tempo untuk jenjang selanjutnya
-        if ($newStatus === 'SELESAI') {
-            $personel = $usulan->personel;
-            if ($personel) {
-                // Tandai one-time reduction
-                $personel->kejuruan()
-                    ->where('status', 'DISETUJUI')
-                    ->whereNull('used_for_reduction_at')
-                    ->update(['used_for_reduction_at' => now()]);
+                    $personel->pendidikan()
+                        ->where('status', 'DISETUJUI')
+                        ->whereNull('used_for_reduction_at')
+                        ->update(['used_for_reduction_at' => now()]);
 
-                $personel->pendidikan()
-                    ->where('status', 'DISETUJUI')
-                    ->whereNull('used_for_reduction_at')
-                    ->update(['used_for_reduction_at' => now()]);
+                    $pangkatTujuan = $usulan->jadwalKp?->pangkatTujuan;
+                    if ($pangkatTujuan) {
+                        RiwayatPangkat::create([
+                            'personel_id' => $personel->id,
+                            'pangkat_id' => $pangkatTujuan->id,
+                            'tmt_pangkat' => $request->tmt_pangkat ?? $usulan->jadwalKp->tgl_jatuh_tempo ?? now()->toDateString(),
+                            'no_sk' => $request->no_sk ?? $request->nomor_surat_usulan ?? ('KEP/' . rand(100, 999) . '/' . date('m/Y')),
+                            'tgl_sk' => now()->toDateString(),
+                        ]);
 
-                // Buat entri riwayat pangkat baru jika ada pangkat tujuan
-                $pangkatTujuan = $usulan->jadwalKp?->pangkatTujuan;
-                if ($pangkatTujuan) {
-                    RiwayatPangkat::create([
-                        'personel_id' => $personel->id,
-                        'pangkat_id' => $pangkatTujuan->id,
-                        'tmt_pangkat' => $usulan->jadwalKp->tgl_jatuh_tempo ?? now()->toDateString(),
-                        'no_sk' => $request->nomor_surat_usulan ?? ('KEP/' . rand(100, 999) . '/' . date('m/Y')),
-                        'tgl_sk' => now()->toDateString(),
-                    ]);
-
-                    // Hitung ulang jadwal KP berikutnya
-                    $this->calculationService->calculateForPersonel($personel, true);
+                        // Muat ulang relasi agar kalkulasi memakai pangkat yang baru dicatat.
+                        $personel->unsetRelation('pangkatTerakhir');
+                        $this->calculationService->calculateForPersonel($personel, true);
+                    }
                 }
             }
-        }
+        });
 
         AuditLog::create([
             'user_id' => $user->id,

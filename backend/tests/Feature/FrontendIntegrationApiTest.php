@@ -289,7 +289,10 @@ class FrontendIntegrationApiTest extends TestCase
             $this->markTestSkipped('User belum lengkap.');
         }
 
-        $fakeExcel = UploadedFile::fake()->create('data_sipp.xlsx', 100, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $fakeExcel = UploadedFile::fake()->createWithContent(
+            'data_sipp.csv',
+            "nrp,nama_lengkap,kode_pangkat,tmt_pangkat\n95019999,Uji Impor,BRIPDA,2021-01-01\n"
+        );
 
         // Personel biasa ditolak 403
         $resPersonel = $this->actingAs($userPersonel, 'sanctum')

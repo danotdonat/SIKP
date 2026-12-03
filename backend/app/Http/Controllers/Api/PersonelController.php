@@ -6,13 +6,19 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Personel\UpdateBiodataRequest;
 use App\Models\AuditLog;
 use App\Models\Personel;
+use App\Services\PersonelImportService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 class PersonelController extends Controller
 {
     use ApiResponse;
+
+    public function __construct(
+        protected PersonelImportService $importService
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -201,18 +207,24 @@ class PersonelController extends Controller
             return $this->errorResponse('Hanya staf Bagian SDM yang berwenang mengunggah data personel.', 403, 'FORBIDDEN_ACCESS');
         }
 
-        $request->validate([
-            'file' => ['required', 'file', 'max:10240'],
+        $validator = Validator::make($request->all(), [
+            'file' => ['required', 'file', 'max:10240', 'extensions:xlsx,csv'],
+        ], [
+            'file.required' => 'Berkas impor wajib diunggah.',
+            'file.max' => 'Ukuran berkas maksimal 10 MB.',
+            'file.extensions' => 'Format berkas harus .xlsx atau .csv.',
         ]);
 
-        // Mock scanner reporting for initial Excel verification
-        return $this->successResponse([
-            'total_baris' => 20,
-            'baris_valid' => 19,
-            'baris_bermasalah' => 1,
-            'laporan_error' => [
-                ['baris' => 7, 'nrp' => '94050999', 'nama' => 'Contoh Personel Error', 'error' => 'Format TMT pangkat kosong'],
-            ],
-        ], 'File Excel berhasil dipindai');
+        if ($validator->fails()) {
+            return $this->errorResponse('Terdapat data masukan yang tidak valid.', 422, 'VALIDATION_ERROR', $validator->errors());
+        }
+
+        try {
+            $hasil = $this->importService->preview($request->file('file'));
+        } catch (\RuntimeException $e) {
+            return $this->errorResponse($e->getMessage(), 422, 'IMPORT_FILE_INVALID');
+        }
+
+        return $this->successResponse($hasil, 'File berhasil dipindai');
     }
 }

@@ -81,7 +81,7 @@ class PengajuanDataController extends Controller
                     'institusi_penyelenggara' => $k->penyelenggara,
                     'tanggal_kelulusan' => $k->tanggal_lulus?->format('Y-m-d'),
                     'has_lampiran' => !empty($k->file_sertifikat_path),
-                    'lampiran_url' => !empty($k->file_sertifikat_path) ? url("/api/v1/pengajuan-data/{$k->id}/file") : null,
+                    'lampiran_url' => !empty($k->file_sertifikat_path) ? url("/api/v1/pengajuan-data/{$k->id}/file?jenis=KEJURUAN") : null,
                     'status' => $k->status,
                     'catatan_verifikasi' => $k->catatan_verifikasi,
                     'verified_by' => $k->verifikator?->name,
@@ -130,7 +130,7 @@ class PengajuanDataController extends Controller
                     'institusi_penyelenggara' => $p->institusi,
                     'tanggal_kelulusan' => (string) $p->tahun_lulus,
                     'has_lampiran' => !empty($p->file_ijazah_path),
-                    'lampiran_url' => !empty($p->file_ijazah_path) ? url("/api/v1/pengajuan-data/{$p->id}/file") : null,
+                    'lampiran_url' => !empty($p->file_ijazah_path) ? url("/api/v1/pengajuan-data/{$p->id}/file?jenis=PENDIDIKAN") : null,
                     'status' => $p->status,
                     'catatan_verifikasi' => $p->catatan_verifikasi,
                     'verified_by' => $p->verifikator?->name,
@@ -222,16 +222,7 @@ class PengajuanDataController extends Controller
             return $this->errorResponse('Hanya staf Bagian SDM yang berwenang meninjau pengajuan data.', 403, 'FORBIDDEN_ACTION');
         }
 
-        // Cari di kejuruan atau pendidikan
-        $kejuruan = Kejuruan::find($id);
-        $record = $kejuruan;
-        $type = 'kejuruan';
-
-        if (!$record) {
-            $pendidikan = Pendidikan::find($id);
-            $record = $pendidikan;
-            $type = 'pendidikan';
-        }
+        [$record, $type] = $this->resolveSubmission($id, $request->input('jenis'));
 
         if (!$record) {
             return $this->errorResponse('Pengajuan tidak ditemukan.', 404, 'SUBMISSION_NOT_FOUND');
@@ -298,14 +289,8 @@ class PengajuanDataController extends Controller
     {
         $user = $request->user();
 
-        // Cari di kejuruan atau pendidikan
-        $record = Kejuruan::find($id);
-        $filePath = $record?->file_sertifikat_path;
-
-        if (!$record) {
-            $record = Pendidikan::find($id);
-            $filePath = $record?->file_ijazah_path;
-        }
+        [$record, $type] = $this->resolveSubmission($id, $request->query('jenis'));
+        $filePath = $type === 'kejuruan' ? $record?->file_sertifikat_path : $record?->file_ijazah_path;
 
         if (!$record) {
             return $this->errorResponse('Pengajuan tidak ditemukan.', 404, 'SUBMISSION_NOT_FOUND');
@@ -328,5 +313,32 @@ class PengajuanDataController extends Controller
             $filename,
             ['Content-Disposition' => 'inline; filename="' . addslashes($filename) . '"']
         );
+    }
+
+    /**
+     * Pengajuan berasal dari dua tabel (kejuruan & pendidikan) dengan ID yang bisa sama.
+     * Parameter `jenis` dipakai untuk memilih tabel yang benar; tanpa `jenis` sistem
+     * mempertahankan perilaku lama (cari kejuruan dulu, lalu pendidikan) demi kompatibilitas.
+     *
+     * @return array{0: Kejuruan|Pendidikan|null, 1: string}
+     */
+    protected function resolveSubmission($id, ?string $jenis): array
+    {
+        $jenis = strtoupper((string) $jenis);
+
+        if ($jenis === 'KEJURUAN') {
+            return [Kejuruan::find($id), 'kejuruan'];
+        }
+
+        if (in_array($jenis, ['PENDIDIKAN', 'GELAR_PENDIDIKAN', 'GELAR'], true)) {
+            return [Pendidikan::find($id), 'pendidikan'];
+        }
+
+        $kejuruan = Kejuruan::find($id);
+        if ($kejuruan) {
+            return [$kejuruan, 'kejuruan'];
+        }
+
+        return [Pendidikan::find($id), 'pendidikan'];
     }
 }
