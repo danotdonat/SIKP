@@ -4,13 +4,13 @@ namespace App\Jobs;
 
 use App\Models\NotifikasiLog;
 use App\Models\Personel;
+use App\Services\WhatsAppGatewayService;
 use Exception;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class SendPromotionReminderJob implements ShouldQueue
@@ -33,11 +33,8 @@ class SendPromotionReminderJob implements ShouldQueue
         public ?int $notifikasiLogId = null
     ) {}
 
-    public function handle(): void
+    public function handle(WhatsAppGatewayService $gateway): void
     {
-        $webhookUrl = config('services.n8n.webhook_url');
-        $token = config('services.n8n.token');
-
         // Pastikan personel memiliki nomor WhatsApp
         $noWa = $this->personel->no_wa;
         if (empty($noWa)) {
@@ -46,37 +43,23 @@ class SendPromotionReminderJob implements ShouldQueue
             return;
         }
 
-        // Siapkan payload minimalis sesuai standar privasi data Polri (AGENTS.md)
+        // Gateway hanya menerima nomor, nama panggilan, dan isi pesan sesuai standar privasi (AGENTS.md).
         // DILARANG mengirimkan data sensitif seperti NRP, NIK, pangkat detail, atau foto!
-        $payload = [
-            'phone_number' => $noWa,
-            'recipient_name' => $this->personel->nama_lengkap,
-            'message' => $this->pesan,
-            'milestone' => $this->milestone,
-            'timestamp' => now()->toIso8601String(),
-        ];
-
         try {
-            $httpClient = Http::timeout(15);
-            if (!empty($token)) {
-                $httpClient = $httpClient->withToken($token);
-            }
-
-            $response = $httpClient->post($webhookUrl, $payload);
-
-            if ($response->successful()) {
-                $this->recordLog('TERKIRIM', null);
-            } else {
-                $err = "Webhook n8n mengembalikan status {$response->status()}: " . substr($response->body(), 0, 255);
-                Log::error($err);
-                $this->recordLog('GAGAL', $err);
-            }
+            $result = $gateway->send($noWa, $this->personel->nama_lengkap, $this->pesan, $this->milestone);
         } catch (Exception $e) {
-            Log::error("Exception saat memanggil Webhook n8n: " . $e->getMessage());
+            Log::error("Exception saat mengirim WhatsApp ({$gateway->driver()}): " . $e->getMessage());
             $this->recordLog('GAGAL', $e->getMessage());
 
             // Lempar exception agar queue me-retry sesuai backoff
             throw $e;
+        }
+
+        if ($result['ok']) {
+            $this->recordLog('TERKIRIM', null);
+        } else {
+            Log::error($result['error']);
+            $this->recordLog('GAGAL', $result['error']);
         }
     }
 
@@ -84,7 +67,8 @@ class SendPromotionReminderJob implements ShouldQueue
     {
         if ($this->notifikasiLogId) {
             $log = NotifikasiLog::find($this->notifikasiLogId);
-            if ($log) {
+            // Hanya perbarui log saluran WHATSAPP agar status kirim tidak menimpa notifikasi in-app.
+            if ($log && $log->saluran === 'WHATSAPP') {
                 $log->update([
                     'status' => $status,
                     'sent_at' => $status === 'TERKIRIM' ? now() : $log->sent_at,

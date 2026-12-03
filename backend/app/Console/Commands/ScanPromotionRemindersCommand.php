@@ -22,7 +22,7 @@ class ScanPromotionRemindersCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Memindai jadwal jatuh tempo personel dan mengirim pengingat otomatis (H-90, H-60, H-30, H-14, H-7, H-1) ke WhatsApp via n8n';
+    protected $description = 'Memindai jadwal jatuh tempo personel dan mengirim pengingat otomatis (H-90, H-60, H-30, H-14, H-7, H-1) ke WhatsApp via gateway (Fonnte/n8n)';
 
     /**
      * Jendela hari pengingat resmi sesuai PRD & ARCHITECTURE.md.
@@ -95,7 +95,7 @@ class ScanPromotionRemindersCommand extends Command
             $pesan = "Halo Rekan {$personel->nama_lengkap}, pengingat administrasi SIKP Bagian SDM Polres: Pengajuan berkas kenaikan pangkat periode {$jadwal->periode_jatuh_tempo} tersisa {$matchedMilestone} hari lagi [{$milestoneLabel}] (Batas Pengajuan: {$tglBatasFormatted}). Silakan lengkapi berkas Anda di aplikasi SIKP via jaringan privat Tailscale.";
 
             // 1. Catat notifikasi In-App untuk ditampilkan di Portal Anggota
-            $inAppLog = NotifikasiLog::create([
+            NotifikasiLog::create([
                 'personel_id' => $personel->id,
                 'saluran' => 'IN_APP',
                 'pesan' => $pesan,
@@ -104,9 +104,18 @@ class ScanPromotionRemindersCommand extends Command
                 'sent_at' => now(),
             ]);
 
-            // 2. Dispatch job pengiriman WhatsApp via Webhook n8n ke antrean
+            // 2. Catat log WhatsApp berstatus PENDING lalu antrekan pengiriman via gateway (Fonnte/n8n).
+            //    Log terpisah dari in-app agar halaman Log Notifikasi WA SDM menampilkan status kirim nyata.
             if (!empty($personel->no_wa)) {
-                SendPromotionReminderJob::dispatch($personel, $pesan, $milestoneLabel, $inAppLog->id);
+                $waLog = NotifikasiLog::create([
+                    'personel_id' => $personel->id,
+                    'saluran' => 'WHATSAPP',
+                    'no_wa' => $personel->no_wa,
+                    'pesan' => $pesan,
+                    'status' => 'PENDING',
+                    'is_read' => true,
+                ]);
+                SendPromotionReminderJob::dispatch($personel, $pesan, $milestoneLabel, $waLog->id);
             }
 
             $this->info("Pengingat {$milestoneLabel} berhasil dijadwalkan untuk: {$personel->nama_lengkap} ({$personel->nrp})");

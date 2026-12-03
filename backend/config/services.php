@@ -40,4 +40,15 @@ return [
         'token' => env('N8N_WA_WEBHOOK_TOKEN'),
     ],
 
+    // Pemilihan gateway WhatsApp: 'fonnte' (kirim langsung via api.fonnte.com) atau 'n8n' (webhook).
+    'whatsapp' => [
+        'driver' => env('WA_DRIVER', 'n8n'),
+    ],
+
+    'fonnte' => [
+        'url' => env('FONNTE_API_URL', 'https://api.fonnte.com/send'),
+        'token' => env('FONNTE_TOKEN'),
+        'country_code' => env('FONNTE_COUNTRY_CODE', '62'),
+    ],
+
 ];
