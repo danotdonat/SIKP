@@ -8,7 +8,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import BaseModal from '@/components/BaseModal.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { detailPengurangan, formatDate } from '@/utils/format'
+import { detailPengurangan, formatDate, formatDateTime, labelStatus } from '@/utils/format'
 import { biodataSchema } from '@/utils/schemas'
 
 const props = defineProps<{ id: number | string }>()
@@ -25,6 +25,13 @@ const errors = ref<Record<string, string>>({})
 const isSelf = computed(() => !!data.value && auth.user?.personel?.id === data.value.id)
 // Aturan PRD 2.2: biodata umum boleh diubah personel sendiri atau Admin SDM; pimpinan hanya melihat.
 const canEdit = computed(() => isSelf.value || auth.isSdm)
+const usia = computed(() => {
+  if (!data.value?.tgl_lahir) return null
+  const [y, m, d] = data.value.tgl_lahir.split('-').map(Number)
+  const now = new Date()
+  const belumUlangTahun = now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)
+  return now.getFullYear() - y - (belumUlangTahun ? 1 : 0)
+})
 const pengurangan = computed(() => detailPengurangan(data.value?.kalkulasi_kp?.detail_pengurangan))
 
 async function fetch() {
@@ -81,6 +88,33 @@ watch(() => props.id, fetch, { immediate: true })
 
     <div class="grid grid-2">
       <section class="card">
+        <h2>Identitas dinas</h2>
+        <dl class="kv">
+          <dt>NRP</dt><dd class="num">{{ data.nrp }}</dd>
+          <dt>Nama lengkap</dt><dd>{{ data.nama_lengkap }}</dd>
+          <dt>Tanggal lahir</dt><dd>{{ formatDate(data.tgl_lahir) }}<template v-if="usia !== null"> ({{ usia }} tahun)</template></dd>
+          <dt>Jenis kelamin</dt><dd>{{ data.jk === 'P' ? 'Perempuan' : data.jk === 'L' ? 'Laki-laki' : '-' }}</dd>
+          <dt>Satuan kerja</dt><dd>{{ data.satuan_kerja ?? '-' }}</dd>
+          <dt>Jabatan</dt><dd>{{ data.jabatan ?? '-' }}</dd>
+          <dt>Status dinas</dt><dd><StatusBadge :status="data.status_dinas" /></dd>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h2>Pangkat saat ini</h2>
+        <dl v-if="data.pangkat_terkini" class="kv">
+          <dt>Pangkat</dt><dd>{{ data.pangkat_terkini.nama }} ({{ data.pangkat_terkini.kode }})</dd>
+          <dt>Golongan</dt><dd>{{ data.pangkat_terkini.golongan }}</dd>
+          <dt>TMT pangkat</dt><dd>{{ formatDate(data.pangkat_terkini.tmt_pangkat) }}</dd>
+          <dt>Nomor SK</dt><dd>{{ data.pangkat_terkini.no_sk ?? '-' }}</dd>
+          <dt>Tanggal SK</dt><dd>{{ formatDate(data.pangkat_terkini.tgl_sk) }}</dd>
+        </dl>
+        <p v-else class="muted">Belum ada data pangkat.</p>
+      </section>
+    </div>
+
+    <div class="grid grid-2">
+      <section class="card">
         <h2>Jadwal kenaikan pangkat</h2>
         <template v-if="data.kalkulasi_kp">
           <dl class="kv">
@@ -100,14 +134,14 @@ watch(() => props.id, fetch, { immediate: true })
       </section>
 
       <section class="card">
-        <h2>Biodata</h2>
+        <h2>Kontak dan akun</h2>
         <dl class="kv">
           <dt>Nama panggilan</dt><dd>{{ data.nama_panggilan ?? '-' }}</dd>
-          <dt>Tanggal lahir</dt><dd>{{ formatDate(data.tgl_lahir) }}</dd>
-          <dt>Jenis kelamin</dt><dd>{{ data.jk === 'P' ? 'Perempuan' : data.jk === 'L' ? 'Laki-laki' : '-' }}</dd>
           <dt>WhatsApp</dt><dd>{{ data.no_wa ?? '-' }}</dd>
           <dt>Email</dt><dd>{{ data.email ?? '-' }}</dd>
           <dt>Alamat</dt><dd>{{ data.alamat ?? '-' }}</dd>
+          <dt>Akun SIKP</dt><dd>{{ !data.akun ? 'Belum ada' : data.akun.aktif ? 'Aktif' : 'Nonaktif' }}</dd>
+          <dt>Terakhir masuk</dt><dd>{{ data.akun?.terakhir_login ? formatDateTime(data.akun.terakhir_login) : 'Belum pernah' }}</dd>
         </dl>
         <p v-if="!data.no_wa" class="alert warn" style="margin: 1rem 0 0">Nomor WhatsApp kosong: pengingat otomatis tidak dapat dikirim.</p>
       </section>
@@ -117,13 +151,14 @@ watch(() => props.id, fetch, { immediate: true })
       <h2>Riwayat pangkat</h2>
       <div class="table-wrap">
         <table class="responsive">
-          <thead><tr><th>Pangkat</th><th>TMT</th><th>No. SK</th><th>Tgl SK</th></tr></thead>
+          <thead><tr><th>Pangkat</th><th>TMT</th><th>No. SK</th><th>Tgl SK</th><th>Jenis</th></tr></thead>
           <tbody>
             <tr v-for="r in data.riwayat_pangkat" :key="r.id">
               <td data-label="Pangkat">{{ r.pangkat?.nama ?? r.pangkat_id }}</td>
               <td data-label="TMT">{{ formatDate(r.tmt_pangkat) }}</td>
               <td data-label="No. SK">{{ r.no_sk ?? '-' }}</td>
               <td data-label="Tgl SK">{{ formatDate(r.tgl_sk) }}</td>
+              <td data-label="Jenis">{{ r.jenis_kenaikan ? labelStatus(r.jenis_kenaikan) : '-' }}</td>
             </tr>
           </tbody>
         </table>
@@ -157,6 +192,18 @@ watch(() => props.id, fetch, { immediate: true })
         <p v-if="!data.kejuruan.length" class="empty">Belum ada data kejuruan.</p>
       </section>
     </div>
+
+    <section class="card">
+      <h2>Usulan kenaikan pangkat</h2>
+      <RouterLink v-for="u in data.usulan_kp" :key="u.id" :to="`/usulan/${u.id}`" class="list-row">
+        <div>
+          <strong>{{ u.nomor_surat_usulan ?? 'Belum bernomor surat' }}</strong>
+          <div class="meta">Dibuat {{ formatDate(u.created_at) }}</div>
+        </div>
+        <StatusBadge :status="u.status" />
+      </RouterLink>
+      <p v-if="!data.usulan_kp.length" class="empty">Belum ada usulan.</p>
+    </section>
     <p class="note">
       Data identitas resmi, pangkat, TMT, dan pendidikan hanya dapat diubah oleh Bagian SDM.
       <RouterLink v-if="isSelf" to="/pengajuan-data">Ajukan Dikjur atau gelar baru</RouterLink>

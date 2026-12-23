@@ -27,3 +27,22 @@ export function exportCsv(filename: string, headers: string[], rows: Array<Array
   // BOM agar Excel membaca UTF-8 dengan benar
   downloadBlob(new Blob(['﻿' + content], { type: 'text/csv;charset=utf-8' }), filename)
 }
+
+export function labelUkuran(kb: number): string {
+  return kb >= 1024 ? `${(kb / 1024).toLocaleString('id-ID', { maximumFractionDigits: 1 })} MB` : `${kb} KB`
+}
+
+export function labelFormat(format: string[]): string {
+  return format.filter((f) => f !== 'jpeg').map((f) => f.toUpperCase()).join(', ')
+}
+
+export const acceptFormat = (format: string[]) => format.map((f) => `.${f}`).join(',')
+
+/** Pesan kesalahan bila berkas melanggar aturan unggah server, atau null bila boleh dikirim. */
+export function cekBerkas(file: File | null, aturan: { maks_kb: number; format: string[] }): string | null {
+  if (!file) return 'Berkas wajib dipilih.'
+  if (file.size > aturan.maks_kb * 1024) return `Ukuran berkas maksimal ${labelUkuran(aturan.maks_kb)}.`
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
+  if (!aturan.format.includes(ext)) return `Format berkas harus ${labelFormat(aturan.format)}.`
+  return null
+}

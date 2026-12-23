@@ -14,7 +14,7 @@ cp .env.example .env    # opsional
 npm install
 npm run dev             # http://localhost:5173
 ```
-Backend harus berjalan di `http://127.0.0.1:8000` (`php artisan serve` di folder backend). Dev server memproksikan `/api` ke backend, jadi tidak perlu konfigurasi CORS.
+Backend harus berjalan di `http://127.0.0.1:8000` (di folder backend: `PHP_INI_SCAN_DIR=":$PWD/php" php artisan serve --no-reload`, agar lampiran di atas 2 MB tidak ditolak PHP). Dev server memproksikan `/api` ke backend, jadi tidak perlu konfigurasi CORS.
 
 Build produksi: `npm run build` (hasil di `dist/`, sajikan lewat Nginx dengan fallback ke `index.html` dan proxy `/api` ke backend).
 

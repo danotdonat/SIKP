@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch, type Component } from 'vue'
 import {
-  Bell, Calculator, CalendarClock, Database, FileInput, FileStack, GraduationCap, House,
-  KeyRound, LogOut, Menu, MessageSquareText, ShieldCheck, UserRound, Users, X,
+  Bell, BookOpen, Calculator, CalendarClock, Database, FileInput, FileStack, GraduationCap, House,
+  KeyRound, LogOut, Menu, MessageSquareText, ShieldCheck, UserPlus, UserRound, Users, X,
 } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -17,7 +17,7 @@ interface NavItem {
   personelOnly?: boolean
   mobile?: boolean
   short?: string
-  group: 'utama' | 'proses' | 'admin'
+  group: 'utama' | 'proses' | 'master' | 'sistem' | 'akun'
 }
 
 const auth = useAuthStore()
@@ -37,20 +37,27 @@ const allItems: NavItem[] = [
   { to: '/usulan', label: 'Usulan KP', icon: FileStack, mobile: true, group: 'proses' },
   { to: '/pengajuan-data', label: 'Dikjur & Gelar', icon: GraduationCap, group: 'proses' },
   { to: '/simulasi', label: 'Simulasi MDDP', icon: Calculator, group: 'proses' },
-  { to: '/personel/import', label: 'Impor Excel', icon: FileInput, roles: SDM, group: 'admin' },
-  { to: '/notifikasi/logs', label: 'Log WhatsApp', icon: MessageSquareText, roles: SDM, group: 'admin' },
-  { to: '/audit-logs', label: 'Jejak Audit', icon: ShieldCheck, roles: SDM, group: 'admin' },
-  { to: '/master', label: 'Master Data', icon: Database, group: 'admin' },
-  { to: '/akun', label: 'Akun', icon: KeyRound, group: 'admin' },
+  { to: '/personel/tambah', label: 'Tambah Personel', icon: UserPlus, roles: SDM, group: 'master' },
+  { to: '/personel/import', label: 'Impor Excel', icon: FileInput, roles: SDM, group: 'master' },
+  { to: '/master', label: 'Master Data', icon: Database, roles: SDM, group: 'master' },
+  // Halaman yang sama untuk peran tanpa hak kelola, isinya hanya aturan yang relevan.
+  { to: '/master', label: 'Aturan Pangkat', icon: BookOpen, roles: ['pimpinan', 'personel'], group: 'proses' },
+  { to: '/notifikasi/logs', label: 'Log WhatsApp', icon: MessageSquareText, roles: SDM, group: 'sistem' },
+  { to: '/audit-logs', label: 'Jejak Audit', icon: ShieldCheck, roles: SDM, group: 'sistem' },
+  { to: '/akun', label: 'Akun', icon: KeyRound, group: 'akun' },
 ]
 
 const items = computed(() =>
   allItems.filter((i) => (!i.roles || auth.hasAnyRole(...i.roles)) && (!i.personelOnly || auth.isPersonel)),
 )
 // Pengelompokan menu hanya untuk tampilan; hak akses tetap mengikuti filter peran di atas.
-const GROUP_LABEL = { utama: '', proses: 'Kenaikan pangkat', admin: 'Administrasi' } as const
+const GROUP_LABEL = { utama: '', proses: 'Kenaikan pangkat', master: 'Kelola data', sistem: 'Pemantauan sistem', akun: '' } as const
+// Superadmin TIK mengurus sistem, bukan entri data harian, jadi panel sistemnya tampil lebih dulu.
+const GROUP_ORDER = computed<NavItem['group'][]>(() =>
+  auth.role === 'superadmin' ? ['utama', 'sistem', 'master', 'proses', 'akun'] : ['utama', 'proses', 'master', 'sistem', 'akun'],
+)
 const groups = computed(() =>
-  (Object.keys(GROUP_LABEL) as NavItem['group'][])
+  GROUP_ORDER.value
     .map((g) => ({ key: g, label: GROUP_LABEL[g], items: items.value.filter((i) => i.group === g) }))
     .filter((g) => g.items.length),
 )

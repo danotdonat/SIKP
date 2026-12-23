@@ -8,16 +8,18 @@ import type { PengajuanItem } from '@/api/types'
 import { useAsync, zodErrors } from '@/composables/useAsync'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
+import { useUploadStore } from '@/stores/upload'
 import BaseModal from '@/components/BaseModal.vue'
 import PaginationBar from '@/components/PaginationBar.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { openBlob } from '@/utils/file'
+import { acceptFormat, cekBerkas, labelFormat, labelUkuran, openBlob } from '@/utils/file'
 import { formatDate, formatDateTime } from '@/utils/format'
 import { pengajuanSchema } from '@/utils/schemas'
 
 const route = useRoute()
 const auth = useAuthStore()
 const toast = useToastStore()
+const upload = useUploadStore()
 
 const rows = ref<PengajuanItem[]>([])
 const meta = ref<ApiMeta | null>(null)
@@ -58,6 +60,7 @@ function applyFilters() {
 function openForm() {
   Object.assign(form, { jenis: 'KEJURUAN', nama: '', penyelenggara_institusi: '', tanggal_lulus: '', jenjang: 'S1', lampiran_file: null })
   formErrors.value = {}
+  upload.load()
   showForm.value = true
 }
 function pickFile(e: Event) {
@@ -65,8 +68,11 @@ function pickFile(e: Event) {
 }
 async function submitForm() {
   const parsed = pengajuanSchema.safeParse(form)
-  formErrors.value = parsed.success ? {} : zodErrors(parsed.error.issues)
-  if (!parsed.success) return
+  const errors = parsed.success ? {} : zodErrors(parsed.error.issues)
+  const berkas = cekBerkas(form.lampiran_file, upload.lampiran)
+  if (berkas) errors.lampiran_file = berkas
+  formErrors.value = errors
+  if (Object.keys(errors).length) return
   const res = await create.run({ ...form, jenjang: form.jenis === 'GELAR_PENDIDIKAN' ? form.jenjang : undefined })
   if (!res) return
   toast.success('Pengajuan terkirim dan menunggu verifikasi SDM.')
@@ -209,8 +215,8 @@ onMounted(fetch)
           <span v-if="formErrors.tanggal_lulus || create.fieldErrors.value.tanggal_lulus" class="err">{{ formErrors.tanggal_lulus || create.fieldErrors.value.tanggal_lulus }}</span>
         </div>
         <div class="field">
-          <label for="lf">Lampiran bukti (PDF/JPG/PNG, maks. 5 MB)</label>
-          <input id="lf" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" capture="environment" @change="pickFile" />
+          <label for="lf">Lampiran bukti ({{ labelFormat(upload.lampiran.format) }}, maks. {{ labelUkuran(upload.lampiran.maks_kb) }})</label>
+          <input id="lf" type="file" :accept="acceptFormat(upload.lampiran.format)" capture="environment" @change="pickFile" />
           <span v-if="form.lampiran_file" class="hint">{{ form.lampiran_file.name }} · {{ (form.lampiran_file.size / 1024).toFixed(0) }} KB</span>
           <span v-if="formErrors.lampiran_file || create.fieldErrors.value.lampiran_file" class="err">{{ formErrors.lampiran_file || create.fieldErrors.value.lampiran_file }}</span>
         </div>

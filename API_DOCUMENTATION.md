@@ -882,3 +882,13 @@ X-Request-Id: <uuid-v4-opsional-untuk-audit-trace>
 | `GET /audit-logs` | Filter `user_id`, `tgl_mulai`, `tgl_selesai` kini diterapkan. |
 | `GET /notifikasi/logs` | Bentuk item sesuai 7.2; daftar kosong bila belum ada log (tidak ada data contoh). |
 
+---
+
+## 4. Perubahan Kontrak v1 (2026-12-23, revisi Polres, aditif & kompatibel mundur)
+
+| Endpoint | Perubahan |
+|---|---|
+| `POST /personel` | **Baru.** Menambah satu personel. Butuh hak `create_personel` (Admin SDM & Superadmin), selain itu `403 FORBIDDEN_ACCESS`. Wajib: `nrp` (6-20 digit, unik), `nama_lengkap`, `tgl_lahir`, `jk` (`L`/`P`), `satuan_kerja_id`, `jabatan`, `pangkat_id`, `tmt_pangkat`, `no_sk`, `tgl_sk`. Opsional: `nama_panggilan`, `status_dinas` (bawaan `AKTIF`), `no_wa`, `email`, `alamat`. Respons `201` berisi `id`, `nrp`, `nama_lengkap`, `kata_sandi_awal`. Akun login (NRP) dibuat otomatis, kata sandi awal hanya dikirim sekali dan wajib diganti saat login pertama (FR-04). |
+| `GET /personel/{id}` | Tambahan `pangkat_terkini.golongan`, `akun` (`aktif`, `terakhir_login`, atau `null`), dan `usulan_kp` (daftar usulan personel). |
+| `GET /konfigurasi/unggahan` | **Baru.** Batas unggah yang berlaku: `lampiran` dan `impor`, masing-masing `maks_kb` dan `format`. Nilainya dari `.env`, dibatasi oleh `upload_max_filesize` PHP. |
+| Semua endpoint unggah | Ukuran dan format mengikuti `.env` (`UPLOAD_MAX_KB`, `UPLOAD_ALLOWED_TYPES`, `UPLOAD_IMPORT_MAX_KB`), lokasi penyimpanan mengikuti `UPLOAD_ROOT`. Permintaan di atas `post_max_size`: `413 FILE_TOO_LARGE`. |

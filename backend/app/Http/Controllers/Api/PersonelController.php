@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Personel\StorePersonelRequest;
 use App\Http\Requests\Personel\UpdateBiodataRequest;
 use App\Models\AuditLog;
 use App\Models\Personel;
 use App\Services\PersonelImportService;
+use App\Services\PersonelRegistrationService;
+use App\Services\UploadRuleService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +20,9 @@ class PersonelController extends Controller
     use ApiResponse;
 
     public function __construct(
-        protected PersonelImportService $importService
+        protected PersonelImportService $importService,
+        protected PersonelRegistrationService $registrationService,
+        protected UploadRuleService $uploadRules
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -85,6 +90,42 @@ class PersonelController extends Controller
         ]);
     }
 
+    /**
+     * Menambah satu personel langsung dari aplikasi, tanpa berkas impor.
+     */
+    public function store(StorePersonelRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $hasil = $this->registrationService->register($request->validated());
+        $personel = $hasil['personel'];
+
+        // Kata sandi awal sengaja tidak ikut dicatat di jejak audit.
+        foreach ([
+            'personel' => $personel,
+            'riwayat_pangkat' => $hasil['riwayat'],
+            'users' => $personel->user,
+        ] as $tabel => $record) {
+            AuditLog::create([
+                'user_id' => $user->id,
+                'user_nrp' => $user->nrp,
+                'action' => 'CREATE',
+                'table_name' => $tabel,
+                'record_id' => (string) $record->id,
+                'new_values' => $record->withoutRelations()->toArray(),
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'created_at' => now(),
+            ]);
+        }
+
+        return $this->successResponse([
+            'id' => $personel->id,
+            'nrp' => $personel->nrp,
+            'nama_lengkap' => $personel->nama_lengkap,
+            'kata_sandi_awal' => $hasil['kata_sandi_awal'],
+        ], 'Personel berhasil ditambahkan', 201);
+    }
+
     public function show(Request $request, $id): JsonResponse
     {
         $user = $request->user();
@@ -96,6 +137,8 @@ class PersonelController extends Controller
             'pendidikan',
             'kejuruan',
             'jadwalKp.pangkatTujuan',
+            'usulanKp',
+            'user',
         ])->where(function ($q) use ($id) {
             if (is_numeric($id)) {
                 $q->where('id', $id)->orWhere('nrp', (string) $id);
@@ -132,6 +175,7 @@ class PersonelController extends Controller
                 'pangkat_id' => $pangkatTerbaru->pangkat_id,
                 'kode' => $pangkatTerbaru->pangkat->kode,
                 'nama' => $pangkatTerbaru->pangkat->nama,
+                'golongan' => $pangkatTerbaru->pangkat->golongan,
                 'tmt_pangkat' => $pangkatTerbaru->tmt_pangkat->format('Y-m-d'),
                 'no_sk' => $pangkatTerbaru->no_sk,
                 'tgl_sk' => $pangkatTerbaru->tgl_sk->format('Y-m-d'),
@@ -146,6 +190,16 @@ class PersonelController extends Controller
                 'detail_pengurangan' => $personel->jadwalKp->detail_pengurangan,
                 'status_kelayakan' => $personel->jadwalKp->status_kelayakan,
             ] : null,
+            'akun' => $personel->user ? [
+                'aktif' => $personel->user->is_active,
+                'terakhir_login' => $personel->user->last_login_at?->toIso8601String(),
+            ] : null,
+            'usulan_kp' => $personel->usulanKp->map(fn ($u) => [
+                'id' => $u->id,
+                'status' => $u->status,
+                'nomor_surat_usulan' => $u->nomor_surat_usulan,
+                'created_at' => $u->created_at?->toIso8601String(),
+            ]),
             'riwayat_pangkat' => $personel->riwayatPangkat,
             'pendidikan' => $personel->pendidikan,
             'kejuruan' => $personel->kejuruan,
@@ -207,11 +261,15 @@ class PersonelController extends Controller
             return $this->errorResponse('Hanya staf Bagian SDM yang berwenang mengunggah data personel.', 403, 'FORBIDDEN_ACCESS');
         }
 
+        $aturan = $this->uploadRules->untuk('impor');
+        $ukuran = $this->uploadRules->labelUkuran($aturan['maks_kb']);
+
         $validator = Validator::make($request->all(), [
-            'file' => ['required', 'file', 'max:10240', 'extensions:xlsx,csv'],
+            'file' => ['required', 'file', "max:{$aturan['maks_kb']}", 'extensions:' . implode(',', $aturan['format'])],
         ], [
             'file.required' => 'Berkas impor wajib diunggah.',
-            'file.max' => 'Ukuran berkas maksimal 10 MB.',
+            'file.uploaded' => "Berkas gagal diunggah. Ukuran maksimal {$ukuran}.",
+            'file.max' => "Ukuran berkas maksimal {$ukuran}.",
             'file.extensions' => 'Format berkas harus .xlsx atau .csv.',
         ]);
 

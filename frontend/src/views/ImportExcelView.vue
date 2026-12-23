@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { Download } from 'lucide-vue-next'
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { personelService } from '@/api/personelService'
 import type { ImportPreview } from '@/api/types'
 import { useAsync } from '@/composables/useAsync'
-import { downloadBlob } from '@/utils/file'
+import { useUploadStore } from '@/stores/upload'
+import { acceptFormat, cekBerkas, downloadBlob, labelFormat, labelUkuran } from '@/utils/file'
+
+const aturan = useUploadStore()
+onMounted(aturan.load)
 
 const file = ref<File | null>(null)
 const result = ref<ImportPreview | null>(null)
@@ -17,17 +21,8 @@ function pick(e: Event) {
   const f = (e.target as HTMLInputElement).files?.[0] ?? null
   localError.value = null
   result.value = null
-  if (f && f.size > 10 * 1024 * 1024) {
-    localError.value = 'Ukuran berkas maksimal 10 MB.'
-    file.value = null
-    return
-  }
-  if (f && !/\.(xlsx|csv)$/i.test(f.name)) {
-    localError.value = 'Format berkas harus .xlsx atau .csv.'
-    file.value = null
-    return
-  }
-  file.value = f
+  if (f) localError.value = cekBerkas(f, aturan.impor)
+  file.value = localError.value ? null : f
 }
 
 async function scan() {
@@ -59,8 +54,8 @@ function downloadTemplate() {
     <div class="card">
       <h2>Pindai berkas</h2>
       <div class="field">
-        <label for="f">Berkas (.xlsx / .csv, maks. 10 MB)</label>
-        <input id="f" type="file" accept=".xlsx,.csv" @change="pick" />
+        <label for="f">Berkas ({{ labelFormat(aturan.impor.format) }}, maks. {{ labelUkuran(aturan.impor.maks_kb) }})</label>
+        <input id="f" type="file" :accept="acceptFormat(aturan.impor.format)" @change="pick" />
         <span class="hint">Kolom: {{ TEMPLATE_HEADERS.join(', ') }}</span>
       </div>
       <div v-if="localError || error" class="alert error">{{ localError || error }}</div>
@@ -91,6 +86,7 @@ function downloadTemplate() {
         </div>
         <p class="card-foot">
           Tahap ini hanya pratinjau. Endpoint komit impor belum tersedia di API v1, sehingga data belum disimpan.
+          Untuk menambah satu personel, gunakan <RouterLink to="/personel/tambah">formulir tambah personel</RouterLink>.
         </p>
       </div>
     </template>

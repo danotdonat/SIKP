@@ -32,7 +32,8 @@ return [
 
         'local' => [
             'driver' => 'local',
-            'root' => storage_path('app/private'),
+            // Lampiran personel. Arahkan UPLOAD_ROOT ke folder di luar webroot bila perlu.
+            'root' => env('UPLOAD_ROOT') ?: storage_path('app/private'),
             'serve' => true,
             'throw' => false,
             'report' => false,

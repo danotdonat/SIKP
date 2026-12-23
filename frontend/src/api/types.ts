@@ -71,12 +71,42 @@ export interface MddpRule {
   pangkat_tujuan: Pangkat
 }
 
+export interface AturanUnggah {
+  maks_kb: number
+  format: string[]
+}
+
+export interface PersonelBaru {
+  nrp: string
+  nama_lengkap: string
+  nama_panggilan?: string | null
+  tgl_lahir: string
+  jk: 'L' | 'P'
+  satuan_kerja_id: number
+  jabatan: string
+  status_dinas: string
+  no_wa?: string | null
+  email?: string | null
+  alamat?: string | null
+  pangkat_id: number
+  tmt_pangkat: string
+  no_sk: string
+  tgl_sk: string
+}
+
+export interface PersonelBaruResult {
+  id: number
+  nrp: string
+  nama_lengkap: string
+  kata_sandi_awal: string
+}
+
 export interface ReductionType {
   id: number
   kode: string
   nama: string
   periode_dikurangi: number
-  stackable: boolean
+  is_stackable: boolean
   maks_per_pangkat: number
 }
 
@@ -156,6 +186,7 @@ export interface RiwayatPangkat {
   tmt_pangkat: string
   no_sk: string | null
   tgl_sk: string | null
+  jenis_kenaikan?: string | null
   pangkat?: Pangkat
 }
 
@@ -195,6 +226,7 @@ export interface PersonelDetail {
     pangkat_id: number
     kode: string
     nama: string
+    golongan: string
     tmt_pangkat: string
     no_sk: string | null
     tgl_sk: string | null
@@ -209,6 +241,8 @@ export interface PersonelDetail {
     detail_pengurangan: string[] | string | null
     status_kelayakan: StatusKelayakan
   } | null
+  akun: { aktif: boolean; terakhir_login: string | null } | null
+  usulan_kp: Array<{ id: number; status: StatusUsulan; nomor_surat_usulan: string | null; created_at: string }>
   riwayat_pangkat: RiwayatPangkat[]
   pendidikan: PendidikanItem[]
   kejuruan: KejuruanItem[]

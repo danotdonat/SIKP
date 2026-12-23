@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\KalkulasiController;
+use App\Http\Controllers\Api\KonfigurasiController;
 use App\Http\Controllers\Api\MasterDataController;
 use App\Http\Controllers\Api\NotifikasiController;
 use App\Http\Controllers\Api\PengajuanDataController;
@@ -33,6 +34,9 @@ Route::prefix('v1')->group(function () {
         // Dashboard Ringkasan (KPI & Metrik Antarmuka)
         Route::get('/dashboard/summary', [DashboardController::class, 'summary']);
 
+        // Aturan unggah berkas (dibaca dari .env)
+        Route::get('/konfigurasi/unggahan', [KonfigurasiController::class, 'unggahan']);
+
         // 2. Master Data
         Route::get('/master/pangkat', [MasterDataController::class, 'pangkat']);
         Route::get('/master/mddp-rules', [MasterDataController::class, 'mddpRules']);
@@ -41,6 +45,7 @@ Route::prefix('v1')->group(function () {
 
         // 3. Manajemen Personel
         Route::get('/personel', [PersonelController::class, 'index']);
+        Route::post('/personel', [PersonelController::class, 'store']);
         Route::get('/personel/{id}', [PersonelController::class, 'show']);
         Route::put('/personel/{id}', [PersonelController::class, 'update']);
         Route::post('/personel/import-excel/preview', [PersonelController::class, 'importPreview']);

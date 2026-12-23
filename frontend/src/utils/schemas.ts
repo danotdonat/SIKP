@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-const tanggal = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal harus YYYY-MM-DD.')
+const tanggal = z.string().min(1, 'Tanggal wajib diisi.').regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal harus YYYY-MM-DD.')
 
 export const loginSchema = z.object({
   nrp: z.string().trim().min(1, 'NRP atau username wajib diisi.').max(50),
@@ -39,13 +39,25 @@ export const biodataSchema = z.object({
   alamat: z.string().max(500, 'Alamat maksimal 500 karakter.').optional().or(z.literal('')),
 })
 
-const MAX_FILE = 5 * 1024 * 1024
-const ALLOWED = ['application/pdf', 'image/jpeg', 'image/png']
+const sudahLewat = (v: string) => new Date(v) <= new Date()
 
-export const fileSchema = z
-  .instanceof(File, { message: 'Berkas wajib dipilih.' })
-  .refine((f) => f.size <= MAX_FILE, 'Ukuran berkas maksimal 5 MB.')
-  .refine((f) => ALLOWED.includes(f.type), 'Format berkas harus PDF, JPG, atau PNG.')
+/** Harus selaras dengan StorePersonelRequest di backend. */
+export const personelSchema = biodataSchema
+  .extend({
+    nrp: z.string().trim().regex(/^\d{6,20}$/, 'NRP harus berupa angka (6-20 digit).'),
+    nama_lengkap: z.string().trim().min(1, 'Nama lengkap wajib diisi.').max(150, 'Nama lengkap maksimal 150 karakter.'),
+    tgl_lahir: tanggal.refine(sudahLewat, 'Tanggal lahir harus sebelum hari ini.'),
+    jk: z.enum(['L', 'P'], { message: 'Jenis kelamin wajib dipilih.' }),
+    satuan_kerja_id: z.number({ message: 'Satuan kerja wajib dipilih.' }),
+    jabatan: z.string().trim().min(1, 'Jabatan wajib diisi.').max(150, 'Jabatan maksimal 150 karakter.'),
+    status_dinas: z.enum(['AKTIF', 'MUTASI', 'PENSIUN']),
+    pangkat_id: z.number({ message: 'Pangkat wajib dipilih.' }),
+    tmt_pangkat: tanggal.refine(sudahLewat, 'TMT pangkat tidak boleh di masa depan.'),
+    no_sk: z.string().trim().min(1, 'Nomor SK pangkat wajib diisi.').max(100, 'Nomor SK maksimal 100 karakter.'),
+    tgl_sk: tanggal.refine(sudahLewat, 'Tanggal SK tidak boleh di masa depan.'),
+  })
+  .refine((v) => v.tmt_pangkat > v.tgl_lahir, { path: ['tmt_pangkat'], message: 'TMT pangkat harus setelah tanggal lahir.' })
+  .refine((v) => v.tgl_sk > v.tgl_lahir, { path: ['tgl_sk'], message: 'Tanggal SK harus setelah tanggal lahir.' })
 
 export const pengajuanSchema = z.object({
   jenis: z.enum(['KEJURUAN', 'GELAR_PENDIDIKAN'], { message: 'Pilih jenis pengajuan.' }),
@@ -53,7 +65,6 @@ export const pengajuanSchema = z.object({
   penyelenggara_institusi: z.string().trim().min(3, 'Penyelenggara/institusi wajib diisi.').max(150),
   tanggal_lulus: tanggal.refine((v) => new Date(v) <= new Date(), 'Tanggal lulus tidak boleh di masa depan.'),
   jenjang: z.string().optional(),
-  lampiran_file: fileSchema,
 })
 
 export const simulasiSchema = z.object({

@@ -127,6 +127,12 @@
 
 ## 📝 Catatan Perkembangan & Riwayat Keputusan (Memory Log)
 
+* **2026-12-23 (Revisi Polres)**:
+  * Admin SDM & Superadmin dapat menambah personel langsung dari aplikasi (`POST /personel`), lengkap dengan akun login dan jadwal KP. Peran dan hak akses tidak diubah.
+  * Aturan unggah berkas dipindah ke `.env` (`UPLOAD_*`). Batas bawaan PHP 2 MB membuat lampiran 2-5 MB gagal; pengaturannya ada di `backend/php/uploads.ini`.
+  * `sikp:backup` kini menyertakan lampiran. Sebelumnya folder yang dibaca salah sehingga lampiran tidak ikut tercadangkan.
+  * Halaman detail personel dilengkapi (identitas dinas termasuk NRP, pangkat dan SK, akun, usulan KP). Menu dan panel master mengikuti peran.
+
 * **2026-12-02 (Frontend Vue PWA & Hardening Alur Bisnis)**:
   * Atas permintaan pemilik proyek, frontend dibangun dengan **Vue 3 + Vite + TypeScript + PWA** (menggantikan rencana React). Lokasi: `/frontend`, panduan di `frontend/README.md`.
   * Service worker hanya meng-cache cangkang aplikasi; respons `/api/*` NetworkOnly agar data personel tidak tertinggal di perangkat.

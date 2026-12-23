@@ -9,6 +9,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Storage;
 use ZipArchive;
 
 class BackupSystemCommand extends Command
@@ -179,22 +180,24 @@ class BackupSystemCommand extends Command
             return false;
         }
 
+        // Lampiran mengikuti UPLOAD_ROOT, jadi lokasinya diambil dari disk, bukan ditulis langsung.
+        $disk = Storage::disk('local');
         $targetDirectories = [
-            storage_path('app/lampiran_pengajuan'),
-            storage_path('app/lampiran_usulan'),
-            storage_path('app/public'),
+            'lampiran_pengajuan' => $disk->path('lampiran_pengajuan'),
+            'lampiran_usulan' => $disk->path('lampiran_usulan'),
+            'public' => storage_path('app/public'),
         ];
 
         $filesAdded = 0;
 
-        foreach ($targetDirectories as $dir) {
+        foreach ($targetDirectories as $nama => $dir) {
             if (!File::exists($dir)) {
                 continue;
             }
 
             $files = File::allFiles($dir);
             foreach ($files as $file) {
-                $relativePath = substr($file->getPathname(), strlen(storage_path('app')) + 1);
+                $relativePath = $nama . '/' . $file->getRelativePathname();
                 $zip->addFile($file->getPathname(), $relativePath);
                 $filesAdded++;
             }

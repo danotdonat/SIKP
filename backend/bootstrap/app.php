@@ -29,4 +29,15 @@ return Application::configure(basePath: dirname(__DIR__))
                 ],
             ], 401);
         });
+
+        // Berkas melebihi post_max_size ditolak sebelum validasi, jadi amplop error dibuat di sini.
+        $exceptions->render(function (\Illuminate\Http\Exceptions\PostTooLargeException $e, Request $request) {
+            return response()->json([
+                'success' => false,
+                'error' => [
+                    'code' => 'FILE_TOO_LARGE',
+                    'message' => 'Ukuran berkas melebihi batas unggah server.',
+                ],
+            ], 413);
+        });
     })->create();

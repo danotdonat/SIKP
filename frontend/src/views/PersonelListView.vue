@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Download, Upload } from 'lucide-vue-next'
+import { Download, Plus, Upload } from 'lucide-vue-next'
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { personelService } from '@/api/personelService'
@@ -91,6 +91,7 @@ onMounted(async () => {
       <div class="actions">
         <RouterLink v-if="auth.isSdm" to="/personel/import" class="btn secondary sm"><Upload :size="16" /> Impor Excel</RouterLink>
         <button class="btn secondary sm" :disabled="exporting" @click="exportAll"><Download :size="16" /> {{ exporting ? 'Mengekspor…' : 'Ekspor CSV' }}</button>
+        <RouterLink v-if="auth.isSdm" to="/personel/tambah" class="btn sm"><Plus :size="16" /> Tambah personel</RouterLink>
       </div>
     </div>
 

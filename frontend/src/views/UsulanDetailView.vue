@@ -7,12 +7,12 @@ import type { StatusUsulan, UsulanKp } from '@/api/types'
 import { useAsync } from '@/composables/useAsync'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
+import { useUploadStore } from '@/stores/upload'
 import BaseModal from '@/components/BaseModal.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import StatusTracker from '@/components/StatusTracker.vue'
-import { downloadBlob, openBlob } from '@/utils/file'
+import { acceptFormat, cekBerkas, downloadBlob, labelFormat, labelUkuran, openBlob } from '@/utils/file'
 import { formatDate, formatDateTime, SDM_TRANSITIONS, STATUS_USULAN_LABEL } from '@/utils/format'
-import { fileSchema } from '@/utils/schemas'
 
 // Daftar dokumen wajib mengikuti backend (UsulanKpController::store).
 const DOKUMEN_WAJIB = [
@@ -24,6 +24,7 @@ const DOKUMEN_WAJIB = [
 const route = useRoute()
 const auth = useAuthStore()
 const toast = useToastStore()
+const aturan = useUploadStore()
 const id = computed(() => Number(route.params.id))
 
 const usulan = ref<UsulanKp | null>(null)
@@ -60,9 +61,9 @@ async function onFile(kode: string, nama: string, e: Event) {
   const file = input.files?.[0]
   input.value = ''
   if (!file || !usulan.value) return
-  const parsed = fileSchema.safeParse(file)
-  if (!parsed.success) {
-    toast.error(parsed.error.issues[0].message)
+  const salah = cekBerkas(file, aturan.lampiran)
+  if (salah) {
+    toast.error(salah)
     return
   }
   uploadingKode.value = kode
@@ -153,7 +154,10 @@ async function submitUsulan() {
   }
 }
 
-onMounted(fetch)
+onMounted(() => {
+  fetch()
+  aturan.load()
+})
 </script>
 
 <template>
@@ -210,11 +214,11 @@ onMounted(fetch)
               <button v-if="d.file" class="btn secondary sm" @click="viewDoc(d.file.id, d.file.original_filename ?? d.nama)">Lihat</button>
               <label v-if="canUpload" class="btn sm" :class="{ secondary: !!d.file }">
                 {{ uploadingKode === d.kode ? '…' : d.file ? 'Ganti' : 'Unggah' }}
-                <input type="file" accept=".pdf,.jpg,.jpeg,.png" hidden :disabled="!!uploadingKode" @change="(e) => onFile(d.kode, d.nama, e)" />
+                <input type="file" :accept="acceptFormat(aturan.lampiran.format)" hidden :disabled="!!uploadingKode" @change="(e) => onFile(d.kode, d.nama, e)" />
               </label>
             </div>
           </div>
-          <p class="card-foot">PDF, JPG, atau PNG, maksimal 5 MB per berkas.</p>
+          <p class="card-foot">Format {{ labelFormat(aturan.lampiran.format) }}, maksimal {{ labelUkuran(aturan.lampiran.maks_kb) }} per berkas.</p>
         </section>
 
         <section class="card">
