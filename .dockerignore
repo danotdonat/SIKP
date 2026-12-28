@@ -1,0 +1,24 @@
+.git
+.gitignore
+.env
+.env.docker
+backend/.env
+backend/.env.testing
+backend/vendor
+backend/node_modules
+backend/storage/logs/*
+backend/storage/app/backups/*
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/tests
+frontend/.env
+frontend/node_modules
+frontend/dist
+Draf Capstone
+laporan
+scripts
+*.docx
+*.pdf
+*.md
+postman_collection.json

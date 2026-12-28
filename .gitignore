@@ -17,4 +17,9 @@ Thumbs.db
 .env
 .env.local
 .env.*.local
+.env.docker
 .run-logs/
+
+# Local capstone drafts and helper scripts
+Draf Capstone/
+scripts/

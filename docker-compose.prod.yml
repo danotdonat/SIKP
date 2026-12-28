@@ -1,0 +1,128 @@
+services:
+  # 1. Database PostgreSQL 16
+  sikp_db:
+    image: postgres:16-alpine
+    container_name: sikp_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-sikp}
+      POSTGRES_USER: ${DB_USERNAME:-sikp_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diisi di .env.docker}
+    ports:
+      - "127.0.0.1:${SIKP_DB_PORT:-5434}:5432"
+    volumes:
+      - sikp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-sikp_user} -d ${DB_DATABASE:-sikp}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - sikp_network
+
+  # 2. Backend REST API Laravel 13 (PHP 8.4 FPM Alpine)
+  sikp_backend:
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+    image: sikp-backend:latest
+    container_name: sikp_backend
+    restart: unless-stopped
+    env_file:
+      - ${SIKP_ENV_FILE:-.env.docker}
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: sikp_db
+      DB_PORT: 5432
+    volumes:
+      - sikp_storage:/var/www/html/storage/app
+    depends_on:
+      sikp_db:
+        condition: service_healthy
+    networks:
+      - sikp_network
+
+  # 3. Queue Worker (pengiriman pengingat WhatsApp Fonnte/n8n via driver database PostgreSQL)
+  sikp_worker:
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+    image: sikp-backend:latest
+    pull_policy: build
+    container_name: sikp_worker
+    restart: unless-stopped
+    command: ["php", "artisan", "queue:work", "database", "--sleep=3", "--tries=3", "--max-time=3600"]
+    env_file:
+      - ${SIKP_ENV_FILE:-.env.docker}
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: sikp_db
+      DB_PORT: 5432
+    volumes:
+      - sikp_storage:/var/www/html/storage/app
+    depends_on:
+      sikp_db:
+        condition: service_healthy
+      sikp_backend:
+        condition: service_started
+    networks:
+      - sikp_network
+
+  # 4. Task Scheduler (pemindaian pengingat 07.00 & backup otomatis 01.00)
+  sikp_scheduler:
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+    image: sikp-backend:latest
+    pull_policy: build
+    container_name: sikp_scheduler
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    env_file:
+      - ${SIKP_ENV_FILE:-.env.docker}
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: sikp_db
+      DB_PORT: 5432
+    volumes:
+      - sikp_storage:/var/www/html/storage/app
+    depends_on:
+      sikp_db:
+        condition: service_healthy
+      sikp_backend:
+        condition: service_started
+    networks:
+      - sikp_network
+
+  # 5. Web Server Nginx (sajikan static PWA Vue 3 + proxy FastCGI /api ke sikp_backend)
+  sikp_web:
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+    image: sikp-web:latest
+    container_name: sikp_web
+    restart: unless-stopped
+    environment:
+      SIKP_TAILSCALE_IP: ${SIKP_TAILSCALE_IP:-127.0.0.1}
+      SIKP_LAN_IP: ${SIKP_LAN_IP:-192.168.1.10}
+    ports:
+      - "${SIKP_HTTP_PORT:-8081}:80"
+      - "${SIKP_HTTPS_PORT:-8444}:443"
+    volumes:
+      - sikp_ssl:/etc/nginx/ssl
+    depends_on:
+      - sikp_backend
+    networks:
+      - sikp_network
+
+networks:
+  sikp_network:
+    driver: bridge
+
+volumes:
+  sikp_pgdata:
+    driver: local
+  sikp_storage:
+    driver: local
+  sikp_ssl:
+    driver: local
